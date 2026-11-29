@@ -3,7 +3,7 @@
     "name": "Unify PLA 0.20 Balanced @Snapmaker U1 (0.4 nozzle)",
     "inherits": "fdm_process_U1_0.20",
     "from": "system",
-    "setting_id": "UNIFY_P001",
+    "setting_id": "tnlcitsdXEfd1KP4",
     "instantiation": "true",
     "description": "Unify house profile for PLA: 3 walls, 15% gyroid, scarf seams hidden at the back, quieter outer-wall acceleration for cleaner surfaces. Speeds v2 (Nov 2026): cooling-limited walls, slower overhangs/bridges/first layers, lower accelerations. Tuned defaults (Nov 22 2026, from the Eryone Silk PLA tests): outer wall 50 mm/s, top 40 mm/s, top flow 1.0, seam back / gap 5% / no scarf, smoothing 16 outer walls only, extra perimeters + reverse on even (internal) on overhangs, inner wall slowdown 40% from 50 deg, Overhang layer height on (min 0.12, 5 transition layers).",
     "compatible_printers": [

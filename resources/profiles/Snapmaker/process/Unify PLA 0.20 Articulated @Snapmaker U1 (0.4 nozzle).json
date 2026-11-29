@@ -3,7 +3,7 @@
     "name": "Unify PLA 0.20 Articulated @Snapmaker U1 (0.4 nozzle)",
     "inherits": "fdm_process_U1_0.20",
     "from": "system",
-    "setting_id": "UNIFY_P003",
+    "setting_id": "xWMypPmaf1j2Qh8R",
     "instantiation": "true",
     "description": "Unify profile for print-in-place articulated toys: no slicer supports, no brim, 3 walls, 12% gyroid, stronger elephant-foot compensation so joints break free, slow bridges for clean joint roofs. Speeds v2 (Nov 2026): cooling-limited walls, slower overhangs/bridges/first layers, lower accelerations. Tuned defaults (Nov 22 2026, from the Eryone Silk PLA tests): outer wall 50 mm/s, top 40 mm/s, top flow 1.0, seam back / gap 5% / no scarf, smoothing 16 outer walls only, extra perimeters + reverse on even (internal) on overhangs, inner wall slowdown 40% from 50 deg, Overhang layer height on (min 0.12, 5 transition layers).",
     "compatible_printers": [

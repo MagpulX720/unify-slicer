@@ -511,6 +511,10 @@
 			"sub_path": "process/0.12 High Quality @Snapmaker U1 (0.4 nozzle).json"
 		},
 		{
+			"name": "Unify PLA 0.12 Fine Detail @Snapmaker U1 (0.4 nozzle)",
+			"sub_path": "process/Unify PLA 0.12 Fine Detail @Snapmaker U1 (0.4 nozzle).json"
+		},
+		{
 			"name": "0.12 Standard @Snapmaker U1 (0.2 nozzle)",
 			"sub_path": "process/0.12 Standard @Snapmaker U1 (0.2 nozzle).json"
 		},
@@ -555,8 +559,28 @@
 			"sub_path": "process/0.20 Support W @Snapmaker U1 (0.4 nozzle).json"
 		},
 		{
+			"name": "Unify PETG 0.20 Balanced @Snapmaker U1 (0.4 nozzle)",
+			"sub_path": "process/Unify PETG 0.20 Balanced @Snapmaker U1 (0.4 nozzle).json"
+		},
+		{
+			"name": "Unify PLA 0.20 Articulated @Snapmaker U1 (0.4 nozzle)",
+			"sub_path": "process/Unify PLA 0.20 Articulated @Snapmaker U1 (0.4 nozzle).json"
+		},
+		{
+			"name": "Unify PLA 0.20 Balanced @Snapmaker U1 (0.4 nozzle)",
+			"sub_path": "process/Unify PLA 0.20 Balanced @Snapmaker U1 (0.4 nozzle).json"
+		},
+		{
+			"name": "Unify Silk PLA 0.20 Shine @Snapmaker U1 (0.4 nozzle)",
+			"sub_path": "process/Unify Silk PLA 0.20 Shine @Snapmaker U1 (0.4 nozzle).json"
+		},
+		{
 			"name": "0.24 Draft @Snapmaker U1 (0.4 nozzle)",
 			"sub_path": "process/0.24 Draft @Snapmaker U1 (0.4 nozzle).json"
+		},
+		{
+			"name": "Unify PETG 0.24 Strong @Snapmaker U1 (0.4 nozzle)",
+			"sub_path": "process/Unify PETG 0.24 Strong @Snapmaker U1 (0.4 nozzle).json"
 		},
 		{
 			"name": "0.24 Standard @Snapmaker U1 (0.6 nozzle)",
@@ -617,33 +641,17 @@
 		{
 			"name": "0.06 Standard @Snapmaker Artisan (0.2 nozzle)",
 			"sub_path": "process/0.06 Standard @Snapmaker Artisan (0.2 nozzle).json"
-		},
-		{
-			"name": "Unify PETG 0.20 Balanced @Snapmaker U1 (0.4 nozzle)",
-			"sub_path": "process/Unify PETG 0.20 Balanced @Snapmaker U1 (0.4 nozzle).json"
-		},
-		{
-			"name": "Unify PETG 0.24 Strong @Snapmaker U1 (0.4 nozzle)",
-			"sub_path": "process/Unify PETG 0.24 Strong @Snapmaker U1 (0.4 nozzle).json"
-		},
-		{
-			"name": "Unify PLA 0.12 Fine Detail @Snapmaker U1 (0.4 nozzle)",
-			"sub_path": "process/Unify PLA 0.12 Fine Detail @Snapmaker U1 (0.4 nozzle).json"
-		},
-		{
-			"name": "Unify PLA 0.20 Articulated @Snapmaker U1 (0.4 nozzle)",
-			"sub_path": "process/Unify PLA 0.20 Articulated @Snapmaker U1 (0.4 nozzle).json"
-		},
-		{
-			"name": "Unify PLA 0.20 Balanced @Snapmaker U1 (0.4 nozzle)",
-			"sub_path": "process/Unify PLA 0.20 Balanced @Snapmaker U1 (0.4 nozzle).json"
-		},
-		{
-			"name": "Unify Silk PLA 0.20 Shine @Snapmaker U1 (0.4 nozzle)",
-			"sub_path": "process/Unify Silk PLA 0.20 Shine @Snapmaker U1 (0.4 nozzle).json"
 		}
 	],
 	"filament_list": [
+		{
+			"name": "Generic PETG @U1 0.4 nozzle",
+			"sub_path": "filament/Generic PETG @U1 0.4 nozzle.json"
+		},
+		{
+			"name": "Generic PLA @U1 0.4 nozzle",
+			"sub_path": "filament/Generic PLA @U1 0.4 nozzle.json"
+		},
 		{
 			"name": "PolyTerra PLA @0.2 nozzle",
 			"sub_path": "filament/Polymaker/PolyTerra PLA @0.2 nozzle.json"
@@ -675,6 +683,18 @@
 		{
 			"name": "fdm_filament_common",
 			"sub_path": "filament/fdm_filament_common.json"
+		},
+		{
+			"name": "Unify PETG @U1 0.4 nozzle",
+			"sub_path": "filament/Unify PETG @U1 0.4 nozzle.json"
+		},
+		{
+			"name": "Eryone Silk PLA Silver @U1 0.4 nozzle",
+			"sub_path": "filament/Eryone Silk PLA Silver @U1 0.4 nozzle.json"
+		},
+		{
+			"name": "Unify PLA @U1 0.4 nozzle",
+			"sub_path": "filament/Unify PLA @U1 0.4 nozzle.json"
 		},
 		{
 			"name": "PolyTerra Dual PLA @0.2 nozzle",
@@ -1953,10 +1973,6 @@
 			"sub_path": "filament/Generic PETG @U1 0.2 nozzle.json"
 		},
 		{
-			"name": "Generic PETG @U1 0.4 nozzle",
-			"sub_path": "filament/Generic PETG @U1 0.4 nozzle.json"
-		},
-		{
 			"name": "Generic PETG @U1 0.6 nozzle",
 			"sub_path": "filament/Generic PETG @U1 0.6 nozzle.json"
 		},
@@ -1995,10 +2011,6 @@
 		{
 			"name": "Generic PLA @U1 0.2 nozzle",
 			"sub_path": "filament/Generic PLA @U1 0.2 nozzle.json"
-		},
-		{
-			"name": "Generic PLA @U1 0.4 nozzle",
-			"sub_path": "filament/Generic PLA @U1 0.4 nozzle.json"
 		},
 		{
 			"name": "Generic PLA @U1 0.6 nozzle",
@@ -2071,18 +2083,6 @@
 		{
 			"name": "Snapmaker PLA Matte @U1 base",
 			"sub_path": "filament/Snapmaker PLA Matte @U1 base.json"
-		},
-		{
-			"name": "Unify PETG @U1 0.4 nozzle",
-			"sub_path": "filament/Unify PETG @U1 0.4 nozzle.json"
-		},
-		{
-			"name": "Unify PLA @U1 0.4 nozzle",
-			"sub_path": "filament/Unify PLA @U1 0.4 nozzle.json"
-		},
-		{
-			"name": "Eryone Silk PLA Silver @U1 0.4 nozzle",
-			"sub_path": "filament/Eryone Silk PLA Silver @U1 0.4 nozzle.json"
 		}
 	],
 	"machine_list": [

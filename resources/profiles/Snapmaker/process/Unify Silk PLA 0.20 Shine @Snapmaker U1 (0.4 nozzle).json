@@ -3,7 +3,7 @@
     "name": "Unify Silk PLA 0.20 Shine @Snapmaker U1 (0.4 nozzle)",
     "inherits": "fdm_process_U1_0.20",
     "from": "system",
-    "setting_id": "UNIFY_P006",
+    "setting_id": "jxgD5UZxSlxFQwy7",
     "instantiation": "true",
     "description": "Unify house profile for silk PLA (tuned Nov 21-22 2026 with Eryone Silk PLA Silver, samples A-I): slower walls and smoothing for shine and a clean seam. Classic walls; switch to Arachne for toys with thin features. Tuned defaults (Nov 22 2026, from the Eryone Silk PLA tests): outer wall 50 mm/s, top 40 mm/s, top flow 1.0, seam back / gap 5% / no scarf, smoothing 16 outer walls only, extra perimeters + reverse on even (internal) on overhangs, inner wall slowdown 40% from 50 deg, Overhang layer height on (min 0.12, 5 transition layers).",
     "compatible_printers": [
