@@ -1,60 +1,45 @@
 #!/usr/bin/env sh
 
-# Work-around https://gitlab.gnome.org/GNOME/gnome-build-meta/-/issues/754
-grep -q org.freedesktop.Platform.GL.nvidia /.flatpak-info && export WEBKIT_DISABLE_DMABUF_RENDERER=1
+# WebKit's NVIDIA DMABUF workaround (gnome-build-meta#754) is applied by the
+# binary itself, gated on the runtime WebKitGTK version (src/OrcaSlicer.cpp).
 
 # Work-around https://github.com/bambulab/BambuStudio/issues/3440
-canonical_locale() {
-    case "${1%%.*}" in
-        ""|"C"|"POSIX") return 1 ;;
-    esac
-
-    LC_ALL=C locale -a | awk -v requested="$1" '
-        BEGIN {
-            requested = tolower(requested)
-            gsub(/-/, "", requested)
-        }
-        {
-            available = tolower($0)
-            gsub(/-/, "", available)
-            if (available == requested || available == requested ".utf8") {
-                print $0
-                exit
-            }
-        }
-    '
-}
-
-app_locale=
-language=
-for candidate in "${LC_ALL:-}" "${LC_MESSAGES:-}" "${LANG:-}"; do
-    [ -n "$language" ] || language=$candidate
-    app_locale=$(canonical_locale "$candidate")
-    [ -n "$app_locale" ] && break
-done
-
-if [ -n "$app_locale" ]; then
-    export LANG="$app_locale"
-    language=$app_locale
-else
-    export LANG=C.UTF-8
-    language=${LANGUAGE:-$language}
-fi
-
-language=${language%%:*}
-language=${language%%.*}
-language=${language%%@*}
-case "$language" in
-    ""|"C"|"C".*|"POSIX"|"POSIX".*) language=en_US ;;
-esac
-printf '%s\n' "$language" | grep -Eq '^[[:alpha:]]{2,8}(_[[:alpha:]]{2,8})*$' || language=en_US
-export LANGUAGE="$language"
-
-unset LC_ALL LC_COLLATE LC_CTYPE LC_MESSAGES LC_MONETARY LC_NUMERIC
-unset LC_TIME LC_PAPER LC_NAME LC_ADDRESS LC_TELEPHONE LC_MEASUREMENT LC_IDENTIFICATION
-
 # Use LC_NUMERIC instead of LC_ALL to prevent decimal separator issues
 # while preserving the user's language/locale for translations.
 export LC_NUMERIC=C
 
-exec /app/bin/snapmaker-orca "$@"
+# The runtime only has the locales of the languages Flatpak installs for it
+# (flatpak config languages / extra-languages), while the session can name
+# others, e.g. per-category regional formats. OrcaSlicer cannot start when any
+# category names a missing locale, so drop just the variables that do: a
+# category then follows LANG, and LANG falls back to C.UTF-8. An environment
+# whose locales all exist is left as it is.
+locale_missing() {
+    # glibc's locale reports each category it cannot set; LANGUAGE=C keeps the
+    # message untranslated. Without the tool nothing is reported.
+    env LANGUAGE=C "$@" locale 2>&1 >/dev/null | grep -q "Cannot set LC_"
+}
+repair_locale() {
+    # libstdc++ also accepts a composite LC_ALL ("LC_CTYPE=...;LC_NUMERIC=..."),
+    # which glibc and so the check reject; leave such a setup alone.
+    case ${LC_ALL-} in *=*) return ;; esac
+    locale_missing || return
+    languages=
+    for var in LC_ALL LANG LC_CTYPE LC_TIME LC_COLLATE LC_MONETARY LC_MESSAGES \
+               LC_PAPER LC_NAME LC_ADDRESS LC_TELEPHONE LC_MEASUREMENT LC_IDENTIFICATION; do
+        eval "value=\${$var-}"
+        [ -n "$value" ] && locale_missing LC_ALL="$value" || continue
+        unset "$var" 2>/dev/null
+        echo "OrcaSlicer: $var=$value is not available in the Flatpak runtime and is ignored." >&2
+        # The hint names the language, e.g. "de" for de_DE.UTF-8.
+        lang=${value%%[_.@]*}
+        case $lang in [a-z][a-z]|[a-z][a-z][a-z]) ;; *) continue ;; esac
+        case ";$languages;" in *";$lang;"*) ;; *) languages="${languages:+$languages;}$lang" ;; esac
+    done
+    [ -n "${LANG-}" ] || export LANG=C.UTF-8
+    [ -z "$languages" ] || echo "OrcaSlicer: to install it, add \"$languages\" to Flatpak's extra-languages" \
+        "(or to languages, if set) with 'flatpak config' (--user for a per-user install), then run 'flatpak update'." >&2
+}
+repair_locale
+
+exec /app/bin/orca-slicer "$@"

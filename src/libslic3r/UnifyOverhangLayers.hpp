@@ -25,7 +25,8 @@ namespace unify_overhang_layers {
 constexpr double START_DEG       = 40.0; // thinning starts at this overhang angle (0 = vertical wall)
 constexpr double FULL_DEG        = 70.0; // minimum layer height reached here
 constexpr double BRIDGE_DEG      = 88.0; // flatter than this = flat bridge / ceiling: ignored (80-85 deg overhangs still get the thinnest layers)
-constexpr int    MIN_STEPS       = 2;    // at least this many in-between layers for every height change
+constexpr int    MIN_STEPS       = 3;    // Auto: at least this many in-between layers for every height change
+constexpr int    MAX_USER_STEPS  = 10;   // Manual: most transition layers a user can set
 constexpr double MAX_STEP_MM     = 0.04; // ... and more when one step would change the height by more than this
 constexpr double MIN_AREA_MM2    = 4.0;  // overhang area needed inside the window to count
 constexpr double WINDOW_MM       = 0.5;  // +- window for the area test
@@ -116,9 +117,11 @@ inline std::vector<double> bin_targets(const std::vector<Mesh> &meshes, double h
 }
 
 // In-between heights for going from `from` to `to`: at least MIN_STEPS, more if one step would exceed MAX_STEP_MM.
-inline std::vector<double> step_heights(double from, double to)
+// Unify Slicer: `steps` in-between layers; `add_for_big_jumps` (Auto) adds more when one step would exceed MAX_STEP_MM.
+inline std::vector<double> step_heights(double from, double to, int steps = MIN_STEPS, bool add_for_big_jumps = true)
 {
-    const int n = std::max(MIN_STEPS, int(std::ceil(std::abs(to - from) / MAX_STEP_MM - 1e-9)) - 1);
+    const int extra = add_for_big_jumps ? int(std::ceil(std::abs(to - from) / MAX_STEP_MM - 1e-9)) - 1 : 0;
+    const int n     = std::max(std::clamp(steps, 0, MAX_USER_STEPS), extra);
     std::vector<double> out;
     for (int i = 1; i <= n; ++i)
         out.push_back(from + (to - from) * double(i) / double(n + 1));
@@ -126,7 +129,8 @@ inline std::vector<double> step_heights(double from, double to)
 }
 
 // Plans the actual layers: [z_bottom, height] pairs from z = start up to `height`, following the per-bin targets.
-inline std::vector<std::pair<double, double>> plan_layers(const std::vector<double> &bins, double start, double height, double hmin, double hmax)
+inline std::vector<std::pair<double, double>> plan_layers(const std::vector<double> &bins, double start, double height, double hmin, double hmax,
+                                                          int steps = MIN_STEPS, bool manual_steps = false)
 {
     const int nbins = int(bins.size());
     auto bin_of = [nbins](double z) { return std::clamp(int(std::floor(z / BIN_MM + 1e-9)), 0, nbins - 1); };
@@ -156,10 +160,15 @@ inline std::vector<std::pair<double, double>> plan_layers(const std::vector<doub
             if (b_r >= 0) {
                 const double z_r    = double(b_r) * BIN_MM;
                 const double target = std::clamp(bins[b_r], hmin, hmax);
-                const std::vector<double> steps = step_heights(h, target);
+                std::vector<double> tsteps = step_heights(h, target, steps, !manual_steps);
                 // start so the last in-between layer ends at or before z_r; if there's no room, start now
-                if (z + h > z_r - sum(steps) - 1e-9) {
-                    queue.assign(steps.begin(), steps.end());
+                if (z + h > z_r - sum(tsteps) - 1e-9) {
+                    // Unify Slicer: feasibility - fewer transition layers when they don't fit before the overhang
+                    while (!tsteps.empty() && z + sum(tsteps) > z_r + 1e-9)
+                        tsteps = step_heights(h, target, int(tsteps.size()) - 1, false);
+                    if (tsteps.empty())
+                        tsteps.push_back(target); // no room at all: go straight to the overhang height
+                    queue.assign(tsteps.begin(), tsteps.end());
                     h = target;
                     hl = queue.front();
                     queue.pop_front();
@@ -170,14 +179,16 @@ inline std::vector<std::pair<double, double>> plan_layers(const std::vector<doub
                 // Step up after the overhang: the highest height the next layers can use, reached in steps.
                 double up = hmax;
                 for (int it = 0; it < 8 && up > h + 1e-6; ++it) {
-                    const double span = sum(step_heights(h, up)) + up;
+                    const double span = sum(step_heights(h, up, steps, !manual_steps)) + up;
                     const double lim  = min_t(z, z + span);
                     if (lim >= up - 1e-6) break;
                     up = lim;
                 }
                 if (up > h + 1e-6) {
-                    const std::vector<double> steps = step_heights(h, up);
-                    queue.assign(steps.begin(), steps.end());
+                    std::vector<double> usteps = step_heights(h, up, steps, !manual_steps);
+                    if (usteps.empty())
+                        usteps.push_back(up); // 0 transition layers: straight back up
+                    queue.assign(usteps.begin(), usteps.end());
                     h  = up;
                     hl = queue.front();
                     queue.pop_front();
@@ -194,7 +205,8 @@ inline std::vector<std::pair<double, double>> plan_layers(const std::vector<doub
 
 // Layer height profile in Orca's [z0, h0, z1, h1, ...] format: each planned layer is a flat step, so Orca prints
 // exactly the planned heights. Empty when no layer needs thinning.
-inline std::vector<coordf_t> make_profile(const SlicingParameters &sp, const std::vector<Mesh> &meshes, double hmin, double hmax)
+inline std::vector<coordf_t> make_profile(const SlicingParameters &sp, const std::vector<Mesh> &meshes, double hmin, double hmax,
+                                          int steps = MIN_STEPS, bool manual_steps = false)
 {
     std::vector<coordf_t> profile;
     const double height = sp.object_print_z_uncompensated_height();
@@ -211,7 +223,7 @@ inline std::vector<coordf_t> make_profile(const SlicingParameters &sp, const std
         start = sp.first_object_layer_height;
         profile.insert(profile.end(), { 0., start, start - EPS, start });
     }
-    for (const auto &[z, h] : plan_layers(bins, start, height, hmin, hmax)) {
+    for (const auto &[z, h] : plan_layers(bins, start, height, hmin, hmax, steps, manual_steps)) {
         const double top = std::min(height, z + h);
         if (top - EPS > z)
             profile.insert(profile.end(), { z, h, top - EPS, h });

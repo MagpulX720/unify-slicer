@@ -1,4 +1,5 @@
 #include "UnifyResonance.hpp"
+#include "UnifyResonanceLog.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -256,6 +257,7 @@ void add_log(const std::string &entry)
     while (int(log.size()) > unify_res::LOG_KEEP)
         log.erase(log.begin());
     save_json("log", log);
+    unify_resonance_csv_append(g_last_host, entry); // Unify Slicer: log file
     BOOST_LOG_TRIVIAL(info) << "Unify resonance check: " << entry;
 }
 
@@ -682,9 +684,10 @@ void unify_resonance_show_log()
 {
     json     log = load_json("log", json::array());
     wxString text;
+    int shown = 0; // Unify Slicer: last 3 results only
     if (log.is_array())
-        for (auto it = log.rbegin(); it != log.rend(); ++it)
-            if (it->is_string()) text += W(it->get<std::string>()) + "\n";
+        for (auto it = log.rbegin(); it != log.rend() && shown < 3; ++it)
+            if (it->is_string()) { text += W(it->get<std::string>()) + "\n"; ++shown; }
     if (text.empty())
         text = _L("No resonance checks have been logged yet. Turn on the resonance fast check and set the printer address in Printer settings > Basic information.") + "\n";
     wxString status;
@@ -697,8 +700,7 @@ void unify_resonance_show_log()
         status = host.empty() ? _L("No printer address set, so Unify is not watching for results.")
                               : wxString::Format(_L("Printer %s has not answered yet. Check the address with Test connection."), W(host));
     }
-    text = status + "\n\n" + text;
-    wxMessageBox(text, _L("Resonance check log (Unify)"), wxOK | wxICON_INFORMATION, wxGetApp().mainframe);
+    unify_resonance_show_log_dialog(status, text); // Unify Slicer: last 3 results + link to the log file
 }
 
 #endif // UNIFY_RESONANCE_STANDALONE

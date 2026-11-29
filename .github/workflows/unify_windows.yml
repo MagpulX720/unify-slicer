@@ -1,15 +1,9 @@
 name: Build Unify Slicer (Windows)
 
+# Windows builds are paused on the OrcaSlicer 2.5.3 base (Mac only for now). This workflow still uses the
+# Snapmaker-era steps (build_release_vs2022.bat, apply_unify.py) and needs updating before it is turned back on.
 on:
-  push:
-    branches: [ main, unify ]
-    paths-ignore: [ 'doc/**', 'docs/**', '**.md', '.github/workflows/unify_mac.yml' ]
   workflow_dispatch:
-    inputs:
-      latest_profiles:
-        description: 'Pull the newest official Snapmaker profiles before building'
-        type: boolean
-        default: true
 
 concurrency:
   group: unify-win-${{ github.ref }}

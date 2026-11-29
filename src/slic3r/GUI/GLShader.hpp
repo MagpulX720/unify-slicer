@@ -2,8 +2,12 @@
 #define slic3r_GLShader_hpp_
 
 #include <array>
+#include <cstddef>
+#include <initializer_list>
 #include <string>
 #include <string_view>
+#include <vector>
+#include <utility>
 
 #include "libslic3r/Point.hpp"
 
@@ -11,19 +15,6 @@ namespace Slic3r {
 
 class ColorRGB;
 class ColorRGBA;
-
-struct GLAttributeLocation
-{
-    enum : unsigned int
-    {
-        POSITION = 0,
-        NORMAL = 1,
-        TEX_COORD = 2,
-        BARYCENTRIC = 3,
-        INSTANCE_OFFSET = 4,
-        INSTANCE_SCALES = 5
-    };
-};
 
 class GLShaderProgram
 {

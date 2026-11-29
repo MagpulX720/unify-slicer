@@ -16,15 +16,16 @@ on:
         default: 'macos-15'
         type: choice
         options: [ macos-15, macos-15-intel ]
-      latest_profiles:
-        description: 'Pull the newest official Snapmaker profiles before building'
-        type: boolean
-        default: true
 
 concurrency:
   group: unify-mac-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: write
+
+# Unify Slicer on the OrcaSlicer 2.5.3 base. Unify's changes are in the source and in
+# resources/profiles/Snapmaker (Unify presets), so the only pre-build step is the version stamp.
 jobs:
   mac:
     runs-on: ${{ inputs.runner || 'macos-15' }}
@@ -36,59 +37,54 @@ jobs:
         with:
           submodules: recursive
           lfs: true
+          fetch-depth: 0   # the build number is the commit count
 
-      - name: Apply Unify source changes
-        run: python3 unify/apply_unify.py
-
-      - name: Use newest official Snapmaker profiles
-        if: ${{ github.event_name == 'push' || inputs.latest_profiles }}
-        run: |
-          git submodule update --init --remote submodules/Profiles
-          git -C submodules/Profiles log -1 --format='Snapmaker profiles: %H %cd'
+      - name: Unify version stamp
+        run: python3 unify/prebuild.py
 
       - uses: lukka/get-cmake@latest
         with:
-          cmakeVersion: "~3.28.0"
+          cmakeVersion: "~4.3.0"  # the version OrcaSlicer 2.5.3 builds with
 
       - name: Prepare Xcode and tools
         run: |
           sudo xcode-select -s /Applications/Xcode.app
           xcodebuild -version
           cmake --version
-          brew install automake texinfo libtool || true
-          XCODE_APP="$(cd "$(xcode-select -p)/../.." && pwd -P)"
-          for app in /Applications/Xcode_*.app; do
-            [ -e "$app" ] || continue
-            [ "$(cd "$app" && pwd -P)" = "$XCODE_APP" ] && continue
-            sudo rm -rf "$app"
-          done
-          sudo rm -rf ~/Library/Developer/CoreSimulator/Caches/* || true
-          df -h
+          brew install automake texinfo libtool pkgconf yasm nasm ninja || true
+          avail_gib=$(df -g / | awk 'NR == 2 { print $4 }')
+          if [ "$avail_gib" -lt 15 ]; then
+            XCODE_APP="$(cd "$(xcode-select -p)/../.." && pwd -P)"
+            for app in /Applications/Xcode_*.app; do
+              [ -e "$app" ] || continue
+              [ "$(cd "$app" && pwd -P)" = "$XCODE_APP" ] && continue
+              sudo rm -rf "$app"
+            done
+            sudo rm -rf ~/Library/Developer/CoreSimulator/Caches/* || true
+          fi
+          df -h /
+          mkdir -p deps/build/$ARCH
 
       - name: Restore dependency cache
         id: deps
         uses: actions/cache@v4
         with:
-          path: ${{ github.workspace }}/deps/build
-          key: unify-deps-${{ env.ARCH }}-${{ hashFiles('deps/**') }}
+          path: ${{ github.workspace }}/deps/build/${{ env.ARCH }}/OrcaSlicer_dep
+          key: unify-orca-deps-${{ env.ARCH }}-${{ hashFiles('deps/**') }}
 
       - name: Build dependencies (first run only, ~1-2 h)
         if: steps.deps.outputs.cache-hit != 'true'
         run: |
-          brew uninstall --ignore-dependencies zstd || true
-          ./build_release_macos.sh -dx -a "$ARCH" -t 11.3 -1
-          brew install zstd || true
-          for a in arm64 x86_64; do
-            [ -d "deps/build/$a" ] && (cd "deps/build/$a" && find . -mindepth 1 -maxdepth 1 ! -name 'OrcaSlicer_dep' -exec rm -rf {} +) || true
-          done
+          ./build_release_macos.sh -dx -j 3 -a "$ARCH" -t 10.15
+          (cd "deps/build/$ARCH" && find . -mindepth 1 -maxdepth 1 ! -name 'OrcaSlicer_dep' -exec rm -rf {} +) || true
 
       - name: Build Unify Slicer
-        run: ./build_release_macos.sh -s -n -x -a "$ARCH" -t 11.3 -1
+        run: ./build_release_macos.sh -s -n -x -j 3 -a "$ARCH" -t 10.15
 
       - name: Package Unify Slicer.app into a DMG
         run: |
           set -euo pipefail
-          SRC="build/${ARCH}/Snapmaker_Orca/Snapmaker Orca.app"
+          SRC="build/${ARCH}/OrcaSlicer/OrcaSlicer.app"
           test -d "$SRC"
           mkdir -p dmg && rm -rf dmg/*
           cp -R "$SRC" "dmg/Unify Slicer.app"
@@ -113,13 +109,12 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: unify-${{ env.VER }}
-          name: Unify Slicer ${{ env.VER }} (${{ env.ARCH }})
+          name: Unify Slicer ${{ env.VER }}
+          prerelease: ${{ github.ref != 'refs/heads/main' }}
           files: Unify_Slicer_*.dmg
+          append_body: true
           body: |
-            Unify Slicer for macOS (${{ env.ARCH }}). Built from Snapmaker Orca + OrcaSlicer with the official Snapmaker U1 profiles and Unify presets.
+            Unify Slicer for macOS (${{ env.ARCH }}), built on OrcaSlicer 2.5.3 with the Snapmaker U1 and Bambu Lab profiles and the Unify presets.
             First launch: right-click the app, then Open (the app is not notarized).
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-permissions:
-  contents: write

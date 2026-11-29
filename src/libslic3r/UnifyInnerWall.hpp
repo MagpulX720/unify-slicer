@@ -64,7 +64,7 @@ inline bool apply(std::vector<ProcessedPoint> &pts, const ExtrusionPath &path, c
 
     std::vector<ProcessedPoint> base = pts;
     if (base.empty())
-        for (const Point &p : path.polyline.points)
+        for (const Point3 &p : path.polyline.points)
             base.push_back(ProcessedPoint{p, float(path_speed), 1.f});
     if (base.size() < 2)
         return false;
@@ -74,14 +74,15 @@ inline bool apply(std::vector<ProcessedPoint> &pts, const ExtrusionPath &path, c
     sub.reserve(base.size() * 2);
     sub.push_back(base.front());
     for (size_t i = 1; i < base.size(); ++i) {
-        const Vec2d  a   = unscaled(base[i - 1].p);
-        const Vec2d  b   = unscaled(base[i].p);
-        const double len = (b - a).norm();
+        // Orca 2.5: path points are 3D (Point3); measure in XY, interpolate Z as well
+        const Vec3d  a   = unscaled<double>(base[i - 1].p);
+        const Vec3d  b   = unscaled<double>(base[i].p);
+        const double len = (b - a).head<2>().norm();
         const int    n   = std::max(1, int(std::ceil(len / SAMPLE_STEP_MM)));
         for (int k = 1; k < n; ++k) {
             ProcessedPoint q = base[i - 1];
-            const Vec2d    m = a + (b - a) * (double(k) / double(n));
-            q.p              = Point::new_scale(m.x(), m.y());
+            const Vec3d    m = a + (b - a) * (double(k) / double(n));
+            q.p              = Point3::new_scale(m);
             sub.push_back(q);
         }
         sub.push_back(base[i]);
@@ -92,7 +93,7 @@ inline bool apply(std::vector<ProcessedPoint> &pts, const ExtrusionPath &path, c
     const double bridge_angle = rad2deg(std::atan2(w, h));
     bool         changed      = false;
     for (ProcessedPoint &q : sub) {
-        const Vec2d pos = unscaled(q.p);
+        const Vec2d pos = unscaled<double>(q.p).head<2>();
         auto [d_cur, l_cur, x_cur] = cache.cur.distance_from_lines_extra<true>(pos);
         if (d_cur < -BORDER_FACTOR * w)
             continue; // a wall further inside, not the one bordering the outer wall

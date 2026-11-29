@@ -42,14 +42,14 @@ if ! command -v brew >/dev/null 2>&1; then
     eval "$(/opt/homebrew/bin/brew shellenv)"
   fi
 fi
-brew install git git-lfs automake texinfo libtool gettext pkgconf || true
+brew install git git-lfs automake texinfo libtool gettext pkgconf yasm nasm || true
 git lfs install >/dev/null 2>&1 || true
 
-# The bundled libraries need CMake 3.x (CMake 4 refuses them) -> private copy in a venv.
-if [ ! -x "$WORK/venv/bin/cmake" ]; then
+# OrcaSlicer 2.5.3 (Unify's base) builds with CMake 4.3 -> private copy in a venv.
+if [ ! -x "$WORK/venv/bin/cmake" ] || ! "$WORK/venv/bin/cmake" --version | grep -q "version 4\.3"; then
   python3 -m venv "$WORK/venv"
   "$WORK/venv/bin/pip" install --upgrade pip >/dev/null
-  "$WORK/venv/bin/pip" install "cmake~=3.28.0" ninja
+  "$WORK/venv/bin/pip" install "cmake~=4.3.0" ninja
 fi
 export PATH="$WORK/venv/bin:$PATH"
 cmake --version | head -1
@@ -63,48 +63,30 @@ else
   git -C "$SRC" submodule update --init --recursive
 fi
 cd "$SRC"
-git submodule update --init --remote submodules/Profiles
-git -C submodules/Profiles log -1 --format='Snapmaker profiles: %h %cd'
 # Work-in-progress files Claude is testing before they are pushed (only when ~/unify-build/overlay/USE_OVERLAY exists).
 if [ -f "$WORK/overlay/USE_OVERLAY" ]; then
   echo "Using local test files from $WORK/overlay"
   (cd "$WORK/overlay" && find . -type f ! -name USE_OVERLAY -print | while read -r f; do mkdir -p "$SRC/$(dirname "$f")"; cp "$f" "$SRC/$f"; echo "  overlay: $f"; done)
 fi
-python3 unify/apply_unify.py
+python3 unify/prebuild.py
 
-step "Unify logo (U) for splash screen and app icon"
-# Optional: if anything here fails, the build continues with the Snapmaker logo.
-if "$WORK/venv/bin/python" -c "import PIL" 2>/dev/null || "$WORK/venv/bin/pip" install -q pillow; then
-  "$WORK/venv/bin/python" unify/branding/gen_u.py --apply . || echo "WARNING: U logo step failed - keeping the Snapmaker logo"
-else
-  echo "WARNING: could not install Pillow - keeping the Snapmaker logo"
-fi
-# macOS 26+ reads the app icon from Assets.car; rebuild it from the U glyph (falls back to Icon.icns if this fails).
-if grep -q "Unify U logo" resources/images/splash_app_icon.svg 2>/dev/null; then
-  if xcrun actool resources/AppIcon.icon --compile resources --platform macosx --minimum-deployment-target 10.15 \
-       --target-device mac --app-icon AppIcon --output-partial-info-plist "$WORK/AppIcon-partial.plist" >/dev/null; then
-    echo "App icon (Assets.car) rebuilt with the U logo"
-  else
-    echo "WARNING: actool failed - removing Assets.car so macOS uses Icon.icns (U logo)"
-    rm -f resources/Assets.car
-  fi
-fi
+# The U logo images are committed (unify/branding/brand_orca.py), nothing to generate here.
 
 step "Build dependencies (first time only, ~45-90 min)"
-if [ -f "$WORK/.deps_done" ] && [ -d "deps/build/$ARCH/OrcaSlicer_dep" ]; then
+if [ -f "$WORK/.deps_done_orca2.5" ] && [ -d "deps/build/$ARCH/OrcaSlicer_dep" ]; then
   echo "Already built, skipping."
 else
   ZSTD_WAS=0; brew list zstd >/dev/null 2>&1 && ZSTD_WAS=1 && brew unlink zstd || true
-  ./build_release_macos.sh -dx -a "$ARCH" -t 11.3
+  ./build_release_macos.sh -dx -a "$ARCH" -t 10.15
   [ "$ZSTD_WAS" = 1 ] && brew link zstd || true
-  touch "$WORK/.deps_done"
+  touch "$WORK/.deps_done_orca2.5"
 fi
 
 step "Build Unify Slicer (~15-30 min)"
-./build_release_macos.sh -s -n -x -a "$ARCH" -t 11.3
+./build_release_macos.sh -s -n -x -a "$ARCH" -t 10.15
 
 step "Install to /Applications"
-APP_SRC="build/$ARCH/Snapmaker_Orca/Snapmaker Orca.app"
+APP_SRC="build/$ARCH/OrcaSlicer/OrcaSlicer.app"
 test -d "$APP_SRC"
 rm -rf "/Applications/Unify Slicer.app"
 cp -R "$APP_SRC" "/Applications/Unify Slicer.app"
