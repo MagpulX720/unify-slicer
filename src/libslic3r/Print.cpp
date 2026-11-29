@@ -290,6 +290,9 @@ bool Print::invalidate_state_by_config_options(const ConfigOptionResolver & /* n
         "pressure_advance",
         "enable_overhang_bridge_fan",
         "overhang_fan_speed",
+        "unify_overhang_auto_start_angle",
+        "unify_overhang_auto_max_speed",
+        "unify_overhang_auto_min_speed",
         "overhang_fan_threshold",
         "slow_down_for_layer_cooling",
         "default_acceleration",
@@ -373,6 +376,11 @@ bool Print::invalidate_state_by_config_options(const ConfigOptionResolver & /* n
         "preheat_time",
         "preheat_steps",
         "machine_start_gcode",
+        "unify_resonance_check",
+        "unify_resonance_check_time",
+        "unify_printer_host",
+        "unify_resonance_show_ok",
+        "unify_resonance_warn",
         "filament_start_gcode",
         "change_filament_gcode",
         "wipe",
@@ -1989,7 +1997,7 @@ StringObjectException Print::validate_wipe_tower_layering() const
     auto layer_height_profile = [this, &layer_height_profiles](const size_t print_object_idx) -> const std::vector<coordf_t>& {
         std::vector<coordf_t> &profile = layer_height_profiles[print_object_idx];
         if (profile.empty())
-            PrintObject::update_layer_height_profile(*m_objects[print_object_idx]->model_object(), m_objects[print_object_idx]->slicing_parameters(), profile);
+            PrintObject::update_layer_height_profile(*m_objects[print_object_idx]->model_object(), m_objects[print_object_idx]->slicing_parameters(), profile, m_objects[print_object_idx]);
         return profile;
     };
 
@@ -2331,6 +2339,24 @@ StringObjectException Print::validate(std::vector<StringObjectException> *warnin
         }
     }
 
+    // Unify Slicer: Overhang layer height must be set the same way for every object on the plate (issue #17)
+    if (m_objects.size() > 1) {
+        const PrintObjectConfig &c0 = m_objects.front()->config();
+        for (const PrintObject *obj : m_objects) {
+            const PrintObjectConfig &c = obj->config();
+            const bool differs = c.unify_overhang_layers.value != c0.unify_overhang_layers.value ||
+                (c0.unify_overhang_layers.value &&
+                 (c.unify_overhang_layers_manual_min.value != c0.unify_overhang_layers_manual_min.value ||
+                  std::abs(c.unify_overhang_layers_min.value - c0.unify_overhang_layers_min.value) > EPSILON ||
+                  c.unify_overhang_layers_manual_steps.value != c0.unify_overhang_layers_manual_steps.value ||
+                  c.unify_overhang_layers_steps.value != c0.unify_overhang_layers_steps.value));
+            if (differs)
+                return { L("Overhang layer height must be set the same way for every object on the plate. "
+                           "Match it on all objects (or turn it off on all of them), then slice again."),
+                         obj, "unify_overhang_layers" };
+        }
+    }
+
     if (m_config.print_sequence == PrintSequence::ByObject && (m_objects.size() > 1 || m_objects[0]->instances().size() > 1)) {
         if (m_config.timelapse_type == TimelapseType::tlSmooth)
             return {L("Smooth mode of timelapse is not supported when \"by object\" sequence is enabled.")};
@@ -2466,7 +2492,7 @@ StringObjectException Print::validate(std::vector<StringObjectException> *warnin
             layer_height_profiles.assign(m_objects.size(), std::vector<coordf_t>());
         std::vector<coordf_t>   &profile      = layer_height_profiles[print_object_idx];
         if (profile.empty())
-            PrintObject::update_layer_height_profile(*print_object.model_object(), print_object.slicing_parameters(), profile);
+            PrintObject::update_layer_height_profile(*print_object.model_object(), print_object.slicing_parameters(), profile, &print_object);
         return profile;
     };
 

@@ -10,6 +10,7 @@
 #include "Print.hpp"
 #include "BeltTransform.hpp"
 
+#include "UnifyOverhangLayers.hpp"
 #include "BoundingBox.hpp"
 #include "ClipperUtils.hpp"
 #include "ConnectedBodies.hpp"
@@ -526,6 +527,16 @@ void PrintObject::make_perimeters()
         return;
 
     m_print->set_status(15, L("Generating walls"));
+    // Unify Slicer: Overhang layer height works best with Reverse on even (issue #18) - a notice only, changes nothing
+    if (m_config.unify_overhang_layers.value) {
+        bool reverse_off = false;
+        for (size_t region_id = 0; region_id < this->num_printing_regions(); ++ region_id)
+            if (! this->printing_region(region_id).config().overhang_reverse.value)
+                reverse_off = true;
+        if (reverse_off)
+            this->active_step_add_warning(PrintStateBase::WarningLevel::NON_CRITICAL,
+                L("Overhang layer height works best with Reverse on even turned on (Quality > Overhangs)."));
+    }
     BOOST_LOG_TRIVIAL(info) << "Generating walls..." << log_memory_info();
 
     // Revert the typed slices into untyped slices.
@@ -1536,6 +1547,11 @@ bool PrintObject::invalidate_state_by_config_options(
             steps.emplace_back(posPerimeters);
         } else if (
                opt_key == "layer_height"
+            || opt_key == "unify_overhang_layers"
+            || opt_key == "unify_overhang_layers_manual_min"
+            || opt_key == "unify_overhang_layers_min"
+            || opt_key == "unify_overhang_layers_manual_steps"
+            || opt_key == "unify_overhang_layers_steps"
             || opt_key == "mmu_segmented_region_max_width"
             || opt_key == "mmu_segmented_region_interlocking_depth"
             || opt_key == "raft_layers"
@@ -1681,6 +1697,7 @@ bool PrintObject::invalidate_state_by_config_options(
             || opt_key == "extra_solid_infills"
             || opt_key == "ensure_vertical_shell_thickness"
             || opt_key == "bridge_angle"
+            || opt_key == "unify_bridge_smart_direction"
             || opt_key == "internal_bridge_angle" // ORCA: Internal bridge angle override
             || opt_key == "relative_bridge_angle" // ORCA: Relative bridge angle
             //BBS
@@ -1814,6 +1831,21 @@ bool PrintObject::invalidate_state_by_config_options(
             || opt_key == "support_speed"
             || opt_key == "support_interface_speed"
             || opt_key == "overhang_1_4_speed"
+            || opt_key == "unify_overhang_angle_mode"
+            || opt_key == "unify_overhang_autofill"
+            || opt_key == "unify_ohs10_r1"
+            || opt_key == "unify_ohs10_r2"
+            || opt_key == "unify_ohs10_r3"
+            || opt_key == "unify_ohs10_r4"
+            || opt_key == "unify_ohs10_r5"
+            || opt_key == "unify_ohs10_r6"
+            || opt_key == "unify_ohs10_r7"
+            || opt_key == "unify_ohs10_r8"
+            || opt_key == "unify_ohs10_r9"
+            || opt_key == "unify_inner_wall_slowdown"
+            || opt_key == "unify_inner_wall_slowdown_angle"
+            || opt_key == "unify_inner_wall_slowdown_pct"
+            || opt_key == "unify_inner_wall_slowdown_auto_min"
             || opt_key == "overhang_2_4_speed"
             || opt_key == "overhang_3_4_speed"
             || opt_key == "overhang_4_4_speed"
@@ -4601,7 +4633,8 @@ std::vector<unsigned int> PrintObject::printing_extruders() const
     return extruders;
 }
 
-bool PrintObject::update_layer_height_profile(const ModelObject &model_object, const SlicingParameters &slicing_parameters, std::vector<coordf_t> &layer_height_profile)
+bool PrintObject::update_layer_height_profile(const ModelObject &model_object, const SlicingParameters &slicing_parameters, std::vector<coordf_t> &layer_height_profile,
+                                              const PrintObject *print_object)
 {
     bool updated = false;
 
@@ -4625,6 +4658,31 @@ bool PrintObject::update_layer_height_profile(const ModelObject &model_object, c
     if (layer_height_profile.empty() || layer_height_profile[1] != slicing_parameters.first_object_layer_height) {
         //layer_height_profile = layer_height_profile_adaptive(slicing_parameters, model_object.layer_config_ranges, model_object.volumes);
         layer_height_profile = layer_height_profile_from_ranges(slicing_parameters, model_object.layer_config_ranges);
+        // Unify Slicer: thinner layers at overhangs (issue #7). Only when the object has no manual profile
+        // (handled above) and no height range modifiers.
+        if (model_object.layer_config_ranges.empty() && print_object != nullptr &&
+            print_object->config().unify_overhang_layers.value && print_object->print() != nullptr) {
+            const Print &print = *print_object->print();
+            if (!(print.has_wipe_tower() && print.objects().size() > 1)) {
+                // Auto: the printer's Min layer height for the object's nozzle(s). Manual: the user's value, never below that.
+                const double printer_min = slicing_parameters.min_layer_height;
+                const double hmax        = slicing_parameters.layer_height;
+                const double hmin        = print_object->config().unify_overhang_layers_manual_min.value
+                                               ? std::max(print_object->config().unify_overhang_layers_min.value, printer_min)
+                                               : printer_min;
+                std::vector<unify_overhang_layers::Mesh> meshes;
+                for (const ModelVolume *v : model_object.volumes)
+                    if (v->is_model_part())
+                        meshes.push_back({ &v->mesh().its, print_object->trafo() * v->get_matrix() });
+                const bool manual_steps = print_object->config().unify_overhang_layers_manual_steps.value;
+                const int  steps        = manual_steps ? print_object->config().unify_overhang_layers_steps.value
+                                                       : unify_overhang_layers::MIN_STEPS;
+                std::vector<coordf_t> unify_profile =
+                    unify_overhang_layers::make_profile(slicing_parameters, meshes, hmin, hmax, steps, manual_steps);
+                if (!unify_profile.empty())
+                    layer_height_profile = std::move(unify_profile);
+            }
+        }
         // The layer height profile is already compressed.
         updated = true;
     }

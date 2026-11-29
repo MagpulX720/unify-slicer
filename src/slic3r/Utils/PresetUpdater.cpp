@@ -658,6 +658,9 @@ void PresetUpdater::priv::sync_resources(std::string http_url, std::map<std::str
 void PresetUpdater::priv::sync_vendor_config(const std::string& vendor_id)
 {
     if (!enabled_config_update) return;
+    // Unify Slicer: the Snapmaker bundle carries the Unify presets and is refreshed by each Unify build,
+    // so it never takes an online profile update (that would replace the bundle and drop the Unify presets).
+    if (vendor_id == "Snapmaker") return;
 
     BOOST_LOG_TRIVIAL(info) << "[Orca Updater] checking vendor update for " << vendor_id;
 
@@ -1089,7 +1092,8 @@ void PresetUpdater::priv::check_installed_vendor_profiles() const
                 // beside it; the version it was installed at is in the cache.
                 Semver vendor_ver = installed_vendor_version(vendor_name);
 
-                if (vendor_ver < resource_ver) {
+                // Unify Slicer: always refresh the Snapmaker bundle (with the Unify presets) from the app
+                if (vendor_ver < resource_ver || vendor_name == "Snapmaker") {
                     BOOST_LOG_TRIVIAL(info) << "[Orca Updater]:found vendor " << vendor_name << " newer version "
                                             << resource_ver.to_string() << " from resource, old version " << vendor_ver.to_string();
                     bundles.insert(vendor_name);

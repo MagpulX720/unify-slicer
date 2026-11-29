@@ -259,6 +259,8 @@
 	"extruder_clearance_radius": "72.5",
 	"bed_mesh_min": "3,3",
 	"bed_mesh_max": "267,267",
+    "adaptive_bed_mesh_margin": "5",
+    "bed_mesh_probe_distance": "25,25",
 	"printer_agent": "snapmaker",
 	"printer_extruder_variant": [
 		"Direct Drive Standard",

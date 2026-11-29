@@ -1,5 +1,8 @@
 //#include "slic3r/Utils/Serial.hpp"
 #include "Tab.hpp"
+#include "libslic3r/UnifyOverhang.hpp"
+#include "UnifyResonance.hpp"
+#include <wx/button.h>
 #include "PresetHints.hpp"
 #include "libslic3r/IMEXHelpers.hpp"
 #include "libslic3r/PresetBundle.hpp"
@@ -3041,6 +3044,12 @@ void TabPrint::build()
         optgroup->append_single_option_line("layer_height","quality_settings_layer_height");
         optgroup->append_single_option_line("initial_layer_print_height","quality_settings_layer_height");
         optgroup->append_single_option_line("enable_mixed_color_sublayer");
+        // Unify Slicer: Overhang layer height (issue #7)
+        optgroup->append_single_option_line("unify_overhang_layers");
+        optgroup->append_single_option_line("unify_overhang_layers_manual_min");
+        optgroup->append_single_option_line("unify_overhang_layers_min");
+        optgroup->append_single_option_line("unify_overhang_layers_manual_steps");
+        optgroup->append_single_option_line("unify_overhang_layers_steps");
 
         optgroup = page->new_optgroup(L("Line width"), L"param_line_width");
         optgroup->append_single_option_line("line_width","quality_settings_line_width");
@@ -3242,6 +3251,7 @@ void TabPrint::build()
         optgroup->append_single_option_line("align_infill_direction_to_model", "strength_settings_advanced#align-directions-to-model");
         optgroup->append_single_option_line("extra_solid_infills", "strength_settings_infill#extra-solid-infill");
         optgroup->append_single_option_line("bridge_angle", "strength_settings_advanced#bridge-infill-direction");
+        optgroup->append_single_option_line("unify_bridge_smart_direction"); // Unify Slicer (issue #3)
         optgroup->append_single_option_line("internal_bridge_angle", "strength_settings_advanced#bridge-infill-direction"); // ORCA: Internal bridge angle override
         optgroup->append_single_option_line("relative_bridge_angle", "strength_settings_advanced#relative-bridge-angle");
         optgroup->append_single_option_line("minimum_sparse_infill_area", "strength_settings_advanced#minimum-sparse-infill-threshold");
@@ -3281,6 +3291,12 @@ void TabPrint::build()
         line.append_option(optgroup->get_option("overhang_3_4_speed", 0));
         line.append_option(optgroup->get_option("overhang_4_4_speed", 0));
         optgroup->append_line(line);
+        // Unify Slicer: inner wall overhang slowdown (its own group)
+        auto unify_iw_og = page->new_optgroup(L("Inner wall overhang slowdown"));
+        unify_iw_og->append_single_option_line("unify_inner_wall_slowdown");
+        unify_iw_og->append_single_option_line("unify_inner_wall_slowdown_angle");
+        unify_iw_og->append_single_option_line("unify_inner_wall_slowdown_pct");
+        unify_iw_og->append_single_option_line("unify_inner_wall_slowdown_auto_min");
         optgroup->append_separator();
         line = { L("Bridge"), L("Set speed for external and internal bridges") };
         line.append_option(optgroup->get_option("bridge_speed", 0));
@@ -5663,6 +5679,29 @@ void TabPrinter::build_fff()
         optgroup = page->new_optgroup(L("Plugin Configuration"), L"param_gcode");
         optgroup->append_single_option_line("printer_plugin_config_overrides");
 
+        // Unify Slicer: Snapmaker U1 resonance fast check (issue #1)
+        optgroup = page->new_optgroup(L("Resonance fast check (Unify)"), "param_cooling_fan");
+        optgroup->append_single_option_line("unify_resonance_check");
+        optgroup->append_single_option_line("unify_resonance_check_time");
+        optgroup->append_single_option_line("unify_printer_host");
+        {   // Unify Slicer: Test connection (issue #1)
+            Line test_line = { "", "" };
+            test_line.full_width = 1; // widget-only lines must be full width (no option attached)
+            test_line.widget = [this](wxWindow* parent) {
+                auto* btn = new wxButton(parent, wxID_ANY, _L("Test connection"));
+                btn->SetToolTip(_L("Checks that Unify can reach the printer at this address."));
+                btn->Bind(wxEVT_BUTTON, [this, btn](wxCommandEvent&) {
+                    unify_resonance_test_connection(m_config->opt_string("unify_printer_host"), btn);
+                });
+                auto* sizer = new wxBoxSizer(wxHORIZONTAL);
+                sizer->Add(btn, 0, wxALL, 2);
+                return sizer;
+            };
+            optgroup->append_line(test_line);
+        }
+        optgroup->append_single_option_line("unify_resonance_show_ok");
+        optgroup->append_single_option_line("unify_resonance_warn");
+
         optgroup  = page->new_optgroup(L("Cooling Fan"), "param_cooling_fan");
         Line line = Line{ L("Fan speed-up time"), optgroup->get_option("fan_speedup_time").opt.tooltip };
         line.label_path = "printer_basic_information_cooling_fan#fan-speed-up-time";
@@ -6780,6 +6819,8 @@ void TabPrinter::toggle_options()
         for (auto el : {"use_firmware_retraction", "use_relative_e_distances", "support_multi_bed_types", "pellet_modded_printer", "bed_mesh_max", "bed_mesh_min", "bed_mesh_probe_distance", "adaptive_bed_mesh_margin", "thumbnails"})
           toggle_line(el, !is_BBL_printer, -1, _L("This setting is unavailable for Bambu Lab printers."));
 
+        // Unify Slicer: sweep time only matters when the fast check is on
+        toggle_line("unify_resonance_check_time", m_config->opt_bool("unify_resonance_check"));
         bool gcf_is_marlin_firmware = m_config->option<ConfigOptionEnum<GCodeFlavor>>("gcode_flavor")->value == GCodeFlavor::gcfMarlinFirmware;
         toggle_line("enable_power_loss_recovery", is_BBL_printer || gcf_is_marlin_firmware, -1,
             _L("Power loss recovery requires a Bambu Lab printer or the Marlin firmware G-code flavor."));

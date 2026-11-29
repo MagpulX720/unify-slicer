@@ -1,4 +1,5 @@
 #include "MainFrame.hpp"
+#include "UnifyResonance.hpp"
 
 #include <wx/event.h>
 #include "slic3r/GUI/Event.hpp"
@@ -3733,6 +3734,14 @@ void MainFrame::init_menubar_as_editor()
         [this](wxCommandEvent&) { run_calibration(CalibKind::VFA); }, "", nullptr,
         [this]() {return m_plater->is_view3D_shown();; }, this);
 
+    m_topbar->GetCalibMenu()->AppendSeparator();
+
+    // Unify Slicer: resonance check log (top bar)
+    unify_resonance_monitor_start();
+    append_menu_item(m_topbar->GetCalibMenu(), wxID_ANY, _L("Resonance check log (Unify)"), _L("Show recent resonance fast check results"),
+        [](wxCommandEvent&) { unify_resonance_show_log(); }, "", nullptr,
+        []() { return true; }, this);
+
     // help
     append_menu_item(m_topbar->GetCalibMenu(), wxID_ANY, _L("Calibration Guide"), _L("Calibration Guide"), [](wxCommandEvent &)
                      { wxLaunchDefaultBrowser("https://www.orcaslicer.com/wiki/calibration_guide", wxBROWSER_NEW_WINDOW); }, "", nullptr, [this]()
@@ -3842,6 +3851,14 @@ void MainFrame::init_menubar_as_editor()
     append_menu_item(calib_menu, wxID_ANY, _L("Calibration Guide"), _L("Calibration Guide"),
         [](wxCommandEvent&) { wxLaunchDefaultBrowser("https://www.orcaslicer.com/wiki/calibration_guide", wxBROWSER_NEW_WINDOW); }, "", nullptr,
         [this]() {return m_plater->is_view3D_shown();; }, this);
+
+    calib_menu->AppendSeparator();
+
+    // Unify Slicer: resonance check log (menu bar)
+    unify_resonance_monitor_start();
+    append_menu_item(calib_menu, wxID_ANY, _L("Resonance check log (Unify)"), _L("Show recent resonance fast check results"),
+        [](wxCommandEvent&) { unify_resonance_show_log(); }, "", nullptr,
+        []() { return true; }, this);
 
     m_menubar->Append(calib_menu,wxString::Format("&%s", _L("Calibration")));
     if (helpMenu)

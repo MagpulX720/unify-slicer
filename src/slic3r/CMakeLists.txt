@@ -732,6 +732,11 @@ set(SLIC3R_GUI_SOURCES
     plugin/pluginTypes/slicingPipeline/SlicingPipelinePluginCapability.hpp
     plugin/pluginTypes/slicingPipeline/SlicingPipelinePluginCapability.cpp
     plugin/pluginTypes/slicingPipeline/SlicingPipelinePluginCapabilityTrampoline.hpp
+    GUI/UnifyResonance.hpp
+    GUI/UnifyResonance.cpp
+    GUI/UnifyResonanceLog.hpp
+    GUI/UnifyResonanceLog.cpp
+    GUI/UnifyBuildInfo.hpp
     pchheader.cpp
     pchheader.hpp
     Utils/ASCIIFolding.cpp

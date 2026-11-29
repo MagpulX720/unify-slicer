@@ -1,6 +1,7 @@
 #include "PerimeterGenerator.hpp"
 #include "Arachne/utils/ExtrusionLine.hpp"
 #include "Arachne/utils/ExtrusionJunction.hpp"
+#include "UnifyAdaptiveWalls.hpp"
 #include "BridgeDetector.hpp"
 #include "ClipperUtils.hpp"
 #include "ClipperZUtils.hpp"
@@ -502,7 +503,8 @@ static ExtrusionEntityCollection traverse_extrusions(const PerimeterGenerator& p
             // Arachne sometimes creates extrusion with zero-length (just two same endpoints);
             if (!paths.empty()) {
                 Point start_point = paths.front().first_point();
-                if (!extrusion->is_closed) {
+                // Unify Slicer: Adaptive already chose the start of open lines (at the joint), keep it
+                if (!extrusion->is_closed && perimeter_generator.object_config->wall_generator.value != PerimeterGeneratorType::Adaptive) {
                     // Especially for open extrusion, we need to select a starting point that is at the start
                     // or the end of the extrusions to make one continuous line. Also, we prefer a non-overhang
                     // starting point.
@@ -603,6 +605,8 @@ static ExtrusionEntityCollection traverse_extrusions(const PerimeterGenerator& p
                     multi_path.paths.emplace_back(std::move(*it_path));
                 }
 
+                if (perimeter_generator.object_config->wall_generator.value == PerimeterGeneratorType::Adaptive)
+                    multi_path.set_reverse(); // Unify Slicer: keep the joint-first direction (issue #19)
                 extrusion_coll.append(ExtrusionMultiPath(std::move(multi_path)));
             }
         }
@@ -2736,6 +2740,11 @@ void PerimeterGenerator::process_arachne()
             Arachne::WallToolPaths wallToolPaths(last_p, bead_width_0, perimeter_spacing, coord_t(loop_number + 1),
                                                    wall_0_inset, layer_height, input_params_tmp);
             std::vector<Arachne::VariableWidthLines>   perimeters = wallToolPaths.getToolPaths();
+            // Unify Slicer: Adaptive wall generator - exact Classic outer surface, thin lines start at the joint (issue #19)
+            if (object_config->wall_generator.value == PerimeterGeneratorType::Adaptive) {
+                UnifyAdaptive::snap_outer_to_classic(perimeters, to_polygons(offset_ex(last, -float(bead_width_0 / 2 + wall_0_inset))), bead_width_0);
+                UnifyAdaptive::anchor_open_lines(perimeters);
+            }
             ExPolygons  infill_contour = union_ex(wallToolPaths.getInnerContour());
 
             // Check if there are some remaining perimeters to generate (the number of perimeters
@@ -3185,7 +3194,7 @@ ExPolygons PerimeterGenerator::printable_slices(const ExPolygons &slices) const
 {
     double min_width = *std::min_element(print_config->nozzle_diameter.values.begin(),
                                          print_config->nozzle_diameter.values.end()) / 3.;
-    if (object_config->wall_generator.value == PerimeterGeneratorType::Arachne) {
+    if (object_config->wall_generator.value != PerimeterGeneratorType::Classic) { // Unify: Arachne or Adaptive
         const double min_feature_size = Arachne::make_paths_params(layer_id, *object_config, *print_config).min_feature_size;
         // Spiral vase can put a classic layer under an Arachne one, so there both limits apply.
         min_width = print_config->spiral_mode ? std::min(min_width, min_feature_size) : min_feature_size;

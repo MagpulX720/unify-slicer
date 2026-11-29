@@ -1,0 +1,128 @@
+{
+    "type": "filament",
+    "from": "system",
+    "instantiation": "true",
+    "name": "Eryone Silk PLA Silver @U1 0.4 nozzle",
+    "setting_id": "UNIFY_F003",
+    "inherits": "Generic PLA @U1 0.4 nozzle",
+    "filament_vendor": [
+        "Eryone"
+    ],
+    "nozzle_temperature": [
+        "210",
+        "210"
+    ],
+    "nozzle_temperature_initial_layer": [
+        "210",
+        "210"
+    ],
+    "textured_plate_temp": [
+        "60"
+    ],
+    "textured_plate_temp_initial_layer": [
+        "60"
+    ],
+    "hot_plate_temp": [
+        "60"
+    ],
+    "hot_plate_temp_initial_layer": [
+        "60"
+    ],
+    "filament_max_volumetric_speed": [
+        "10",
+        "10"
+    ],
+    "full_fan_speed_layer": [
+        "3"
+    ],
+    "slow_down_layer_time": [
+        "8"
+    ],
+    "slow_down_min_speed": [
+        "20"
+    ],
+    "filament_notes": [
+        "TUNED Nov 21-22 2026 on Snapmaker U1 / Unify 0.9.0 Beta (test samples A-I). Final = Sample I.\n\nCALIBRATION\n- Pressure advance 0.04 (PA Pattern 0-0.08 step 0.005; best 0.04-0.045). Enable PA ON. The U1 auto value resets to 0 when filament is unloaded, so it is fixed here.\n- Flow ratio 0.99 (YOLO test; best tile +0.01, rings from +0.03).\n\nFILAMENT (changed vs original profile)\n- Nozzle 210 C all layers (was 215 / 220 first layer): less tip curl.\n- Flow ratio 0.99 (was 0.98).\n- Pressure advance 0.04, enabled (was off).\n\nPROCESS (changed vs original profile)\n- Outer wall 50 mm/s (was 100): main fix for seam bulge, shinier walls.\n- Top surface flow ratio 1.0 (was 0.97): fixed grid showing through tops. Top surface speed 40 (was 50).\n- Extrusion rate smoothing 16 mm3/s2, outer walls only (was 50); segment length 1 mm (was 4): gradual slowdown into overhangs.\n- Overhang layer height ON: min 0.12, 5 steps (prints ~0.144 mm). Below ~0.1 mm the tips curled (Unify bug #17 with 2+ objects).\n- Extra perimeters on overhangs ON. Reverse on even = internal walls only (outer-wall reverse caused a double seam).\n- Seam: scarf OFF, position Back, seam gap 5%, restart extra 0. Gives a thin straight line. Scarf 0.92 bulged, 0.88 was fuzzy/starved; restart -0.04 left a gap line.\n- Slow down for curled perimeters OFF (keep off).\n- Wall generator: Classic for test prints; use Arachne for toys with thin features.\n\nRESULTS / LIMITS\n- 45-60 deg overhang faces: clean. 70 deg faces print but rough with small sags (hidden surfaces only).\n- Corner edges are steeper than faces (45 face = ~55 edge, 60 = ~68, 70 = ~76). Keep visible corner edges <= 60 deg; chamfer/blunt sharp tips.\n- Seams: thin line, small blob at the first-layer start only. Paint the seam to the back on display pieces."
+    ],
+    "overhang_fan_speed": [
+        "100"
+    ],
+    "overhang_fan_threshold": [
+        "10%"
+    ],
+    "internal_bridge_fan_speed": [
+        "100"
+    ],
+    "cool_plate_temp": [
+        "35"
+    ],
+    "cool_plate_temp_initial_layer": [
+        "35"
+    ],
+    "eng_plate_temp": [
+        "55"
+    ],
+    "eng_plate_temp_initial_layer": [
+        "55"
+    ],
+    "textured_cool_plate_temp": [
+        "40"
+    ],
+    "textured_cool_plate_temp_initial_layer": [
+        "40"
+    ],
+    "supertack_plate_temp": [
+        "50"
+    ],
+    "supertack_plate_temp_initial_layer": [
+        "50"
+    ],
+    "filament_flow_ratio": [
+        "0.99",
+        "0.99"
+    ],
+    "pressure_advance": [
+        "0.04",
+        "0.04"
+    ],
+    "enable_pressure_advance": [
+        "1",
+        "1"
+    ],
+    "fan_min_speed": [
+        "70",
+        "70"
+    ],
+    "fan_max_speed": [
+        "100",
+        "100"
+    ],
+    "additional_cooling_fan_speed": [
+        "70",
+        "70"
+    ],
+    "close_fan_the_first_x_layers": [
+        "1"
+    ],
+    "filament_retraction_length": [
+        "0.8",
+        "0.8"
+    ],
+    "filament_retraction_speed": [
+        "40",
+        "40"
+    ],
+    "filament_density": [
+        "1.24"
+    ],
+    "filament_cost": [
+        "20"
+    ],
+    "default_filament_colour": [
+        "#8C9099"
+    ],
+    "filament_extruder_variant": [
+        "Direct Drive Standard",
+        "Direct Drive High Flow"
+    ]
+}

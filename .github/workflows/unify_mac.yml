@@ -1,0 +1,120 @@
+name: Build Unify Slicer (macOS)
+
+on:
+  push:
+    branches: [ main, unify ]
+    paths-ignore: [ 'doc/**', 'docs/**', '**.md', '.github/workflows/unify_windows.yml', '.github/workflows/unify_mac.yml' ]
+  workflow_dispatch:
+    inputs:
+      arch:
+        description: 'arm64 (Apple silicon), x86_64 (Intel) or universal'
+        default: 'arm64'
+        type: choice
+        options: [ arm64, x86_64, universal ]
+      runner:
+        description: 'Build machine: macos-15 = Apple silicon (needed for arm64 builds); macos-15-intel only for x86_64 builds'
+        default: 'macos-15'
+        type: choice
+        options: [ macos-15, macos-15-intel ]
+
+concurrency:
+  group: unify-mac-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+# Unify Slicer on the OrcaSlicer 2.5.3 base. Unify's changes are in the source and in
+# resources/profiles/Snapmaker (Unify presets), so the only pre-build step is the version stamp.
+jobs:
+  mac:
+    runs-on: ${{ inputs.runner || 'macos-15' }}
+    timeout-minutes: 360
+    env:
+      ARCH: ${{ inputs.arch || 'arm64' }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+          lfs: true
+          fetch-depth: 0   # the build number is the commit count
+
+      - name: Unify version stamp
+        run: python3 unify/prebuild.py
+
+      - uses: lukka/get-cmake@latest
+        with:
+          cmakeVersion: "~4.3.0"  # the version OrcaSlicer 2.5.3 builds with
+
+      - name: Prepare Xcode and tools
+        run: |
+          sudo xcode-select -s /Applications/Xcode.app
+          xcodebuild -version
+          cmake --version
+          brew install automake texinfo libtool pkgconf yasm nasm ninja || true
+          avail_gib=$(df -g / | awk 'NR == 2 { print $4 }')
+          if [ "$avail_gib" -lt 15 ]; then
+            XCODE_APP="$(cd "$(xcode-select -p)/../.." && pwd -P)"
+            for app in /Applications/Xcode_*.app; do
+              [ -e "$app" ] || continue
+              [ "$(cd "$app" && pwd -P)" = "$XCODE_APP" ] && continue
+              sudo rm -rf "$app"
+            done
+            sudo rm -rf ~/Library/Developer/CoreSimulator/Caches/* || true
+          fi
+          df -h /
+          mkdir -p deps/build/$ARCH
+
+      - name: Restore dependency cache
+        id: deps
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/deps/build/${{ env.ARCH }}/OrcaSlicer_dep
+          key: unify-orca-deps-${{ env.ARCH }}-${{ hashFiles('deps/**') }}
+
+      - name: Build dependencies (first run only, ~1-2 h)
+        if: steps.deps.outputs.cache-hit != 'true'
+        run: |
+          ./build_release_macos.sh -dx -j 3 -a "$ARCH" -t 10.15
+          (cd "deps/build/$ARCH" && find . -mindepth 1 -maxdepth 1 ! -name 'OrcaSlicer_dep' -exec rm -rf {} +) || true
+
+      - name: Build Unify Slicer
+        run: ./build_release_macos.sh -s -n -x -j 3 -a "$ARCH" -t 10.15
+
+      - name: Package Unify Slicer.app into a DMG
+        run: |
+          set -euo pipefail
+          SRC="build/${ARCH}/OrcaSlicer/OrcaSlicer.app"
+          test -d "$SRC"
+          mkdir -p dmg && rm -rf dmg/*
+          cp -R "$SRC" "dmg/Unify Slicer.app"
+          PL="dmg/Unify Slicer.app/Contents/Info.plist"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleName Unify Slicer" "$PL" || true
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName Unify Slicer" "$PL" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string Unify Slicer" "$PL"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier local.unify.slicer" "$PL"
+          # ad-hoc signature (no Apple developer account): first launch needs right-click > Open
+          codesign --force --deep --sign - "dmg/Unify Slicer.app"
+          ln -s /Applications dmg/Applications
+          VER=$(date +%Y.%m.%d)-$(git rev-parse --short HEAD)
+          echo "VER=$VER" >> "$GITHUB_ENV"
+          hdiutil create -volname "Unify Slicer" -srcfolder dmg -ov -format UDZO "Unify_Slicer_${ARCH}_${VER}.dmg"
+          ls -la *.dmg
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Unify_Slicer_${{ env.ARCH }}_${{ env.VER }}
+          path: Unify_Slicer_*.dmg
+
+      - name: Publish as a GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: unify-${{ env.VER }}
+          name: Unify Slicer ${{ env.VER }}
+          prerelease: ${{ github.ref != 'refs/heads/main' }}
+          files: Unify_Slicer_*.dmg
+          append_body: true
+          body: |
+            Unify Slicer for macOS (${{ env.ARCH }}), built on OrcaSlicer 2.5.3 with the Snapmaker U1 and Bambu Lab profiles and the Unify presets.
+            First launch: right-click the app, then Open (the app is not notarized).
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

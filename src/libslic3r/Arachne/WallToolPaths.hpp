@@ -39,6 +39,7 @@ public:
 
     coord_t wall_maximum_resolution = meshfix_maximum_resolution();
     coord_t wall_maximum_deviation  = meshfix_maximum_deviation();
+    bool    unify_adaptive = false; // Unify Slicer: Adaptive wall generator (issue #19)
 };
 
 WallToolPathsParams make_paths_params(const int layer_id, const PrintObjectConfig &print_object_config, const PrintConfig &print_config);

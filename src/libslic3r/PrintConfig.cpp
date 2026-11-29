@@ -417,6 +417,21 @@ static t_config_enum_values s_keys_map_AdaptiveInfillGradient{
 };
 CONFIG_OPTION_ENUM_DEFINE_STATIC_MAPS(AdaptiveInfillGradient)
 
+// Unify Slicer: overhang speed by angle (issue #2)
+static t_config_enum_values s_keys_map_UnifyOverhangMode{
+    { "off",    int(UnifyOverhangMode::Off) },
+    { "step10", int(UnifyOverhangMode::Step10) },
+};
+CONFIG_OPTION_ENUM_DEFINE_STATIC_MAPS(UnifyOverhangMode)
+
+// Unify Slicer: inner wall overhang slowdown
+static t_config_enum_values s_keys_map_UnifyInnerWallSlowdown{
+    { "off",    int(UnifyInnerWallSlowdown::Off) },
+    { "manual", int(UnifyInnerWallSlowdown::Manual) },
+    { "auto",   int(UnifyInnerWallSlowdown::Auto) },
+};
+CONFIG_OPTION_ENUM_DEFINE_STATIC_MAPS(UnifyInnerWallSlowdown)
+
 //BBS
 static t_config_enum_values s_keys_map_PrintSequence {
     { "by layer",     int(PrintSequence::ByLayer) },
@@ -680,7 +695,8 @@ CONFIG_OPTION_ENUM_DEFINE_STATIC_MAPS(InputShaperType)
 
 static t_config_enum_values s_keys_map_PerimeterGeneratorType{
     { "classic", int(PerimeterGeneratorType::Classic) },
-    { "arachne", int(PerimeterGeneratorType::Arachne) }
+    { "arachne", int(PerimeterGeneratorType::Arachne) },
+    { "adaptive", int(PerimeterGeneratorType::Adaptive) } // Unify Slicer (issue #19)
 };
 CONFIG_OPTION_ENUM_DEFINE_STATIC_MAPS(PerimeterGeneratorType)
 
@@ -1152,6 +1168,64 @@ void PrintConfigDef::init_common_params()
     def->sidetext = L("mm");	// millimeters, CIS languages need translation
     def->min = 0;
     def->set_default_value(new ConfigOptionFloat(INITIAL_LAYER_HEIGHT));
+
+    // Unify Slicer: auto adaptive layer height for overhangs only (issue #7)
+    def = this->add("unify_overhang_layers", coBool);
+    def->label = L("Overhang layer height");
+    def->category = L("Quality");
+    def->tooltip = L("Automatically prints thinner layers where the model has overhangs (40 degrees from vertical and steeper), "
+                     "reaching the thinnest layer at about 70 degrees, and the normal layer height everywhere else. Flat ceilings and "
+                     "bridges, and very small overhangs, are left alone. Every height change goes through transition layers "
+                     "(3 by default, see below), and the step down is finished before the overhang starts. "
+                     "Works separately from the Variable layer height tool: an object with its own variable or adaptive layer height "
+                     "(or height range modifiers) keeps those layers and this setting is skipped for it. Press Reset in that tool to "
+                     "hand the object back to Overhang layer height. "
+                     "Works best with Reverse on even turned on (Quality > Overhangs). "
+                     "Not used with a prime tower and more than one object.");
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionBool(false));
+
+    def = this->add("unify_overhang_layers_manual_min", coBool);
+    def->label = L("Set thinnest layer manually");
+    def->category = L("Quality");
+    def->tooltip = L("Off (Auto): the thinnest layer is the printer's Min layer height for the nozzle "
+                     "(Printer settings > Extruder > Layer height limits). On: use the value below instead, "
+                     "for example 0.12 mm if the printer's minimum is thinner than you want.");
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionBool(false));
+
+    def = this->add("unify_overhang_layers_min", coFloat);
+    def->label = L("Thinnest overhang layer");
+    def->category = L("Quality");
+    def->tooltip = L("Thinnest layer used at steep overhangs when set manually. The thickest is always the layer height above. "
+                     "It can't go below the printer's Min layer height for the nozzle; lower values are raised to it when slicing.");
+    def->sidetext = "mm";
+    def->min = 0.04;
+    def->max = 1.;
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionFloat(0.12));
+
+    // Unify Slicer: Overhang layer height - transition layers
+    def = this->add("unify_overhang_layers_manual_steps", coBool);
+    def->label = L("Set transition layers manually");
+    def->category = L("Quality");
+    def->tooltip = L("Transition layers are the in-between layers used every time the layer height changes. "
+                     "Off (Auto): 3 transition layers, and more when one step would change the height by more than 0.04 mm. "
+                     "On: use the number below. Either way, when there isn't enough room before an overhang starts, "
+                     "Unify uses as many as fit (down to none) so the overhang still starts at its thin layer height.");
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionBool(false));
+
+    def = this->add("unify_overhang_layers_steps", coInt);
+    def->label = L("Transition layers");
+    def->category = L("Quality");
+    def->tooltip = L("Number of in-between layers for each change of layer height when set manually. "
+                     "0 = jump straight to the new height. Min 0, max 10. Fewer are used where they don't fit.");
+    def->sidetext = L("layers");
+    def->min = 0;
+    def->max = 10;
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionInt(3));
 
     def = this->add("printable_height", coFloat);
     def->label = L("Printable height");
@@ -1680,6 +1754,16 @@ void PrintConfigDef::init_fff_params()
     def->tooltip = L("When enabled, the bridge angle values are added to the automatically calculated bridge direction instead of overriding it.");
     def->mode = comAdvanced;
     def->set_default_value(new ConfigOptionBool(false));
+
+    // Unify Slicer: smarter automatic bridge direction (issue #3)
+    def = this->add("unify_bridge_smart_direction", coBool);
+    def->label = L("Smarter bridge direction");
+    def->category = L("Strength");
+    def->tooltip = L("When the bridge direction is automatic (0), Unify tries every 5 degrees for each bridge area and picks the "
+                     "direction where every bridge line rests on solid material at both ends with the shortest span. "
+                     "Turn off to use Orca's own automatic direction.");
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionBool(true));
 
     def = this->add("bridge_density", coPercent);
     def->label = L("External bridge density");
@@ -2808,6 +2892,173 @@ void PrintConfigDef::init_fff_params()
     def->enum_labels.push_back(L("Clockwise"));
     def->mode = comAdvanced;
     def->set_default_value(new ConfigOptionEnum<WallDirection>(WallDirection::CounterClockwise));
+
+    // Unify Slicer: overhang speed by angle (issue #2)
+    def = this->add("unify_overhang_angle_mode", coEnum);
+    def->label = L("Overhang speed by angle");
+    def->category = L("Speed");
+    def->tooltip = L("Off uses the overhang % speeds above. 10 degree steps use a speed table by overhang angle (0 = vertical wall, 90 = flat). Angles steeper than about 64 degrees at 0.20 mm layers print as bridges.");
+    def->enum_keys_map = &ConfigOptionEnum<UnifyOverhangMode>::get_enum_values();
+    def->enum_values.push_back("off");
+    def->enum_values.push_back("step10");
+    def->enum_labels.push_back(L("Off (overhang % speeds)"));
+    def->enum_labels.push_back(L("10 degree steps"));
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionEnum<UnifyOverhangMode>(UnifyOverhangMode::Off));
+
+    def = this->add("unify_overhang_autofill", coBool);
+    def->label = L("Auto-fill overhang speeds");
+    def->category = L("Speed");
+    def->tooltip = L("Works out every row from the filament's auto-fill values (Filament > Cooling), the outer wall speed, layer height and line width, so the table is right for every file. Turn off to use the rows below; the button copies the auto values into the rows first.");
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionBool(true));
+
+    // Unify Slicer: inner wall overhang slowdown (separate from thinner layers at overhangs)
+    def = this->add("unify_inner_wall_slowdown", coEnum);
+    def->label = L("Inner wall overhang slowdown");
+    def->category = L("Speed");
+    def->tooltip = L("Slows down the inner wall that sits right next to an overhanging outer wall. The steeper the overhang, the more of "
+                     "that inner wall hangs out, so it needs to print slower too. Manual: a fixed % of the normal inner wall speed from the start "
+                     "angle. Auto: starts at the normal inner wall speed at the start angle and gets slower as the overhang gets steeper, down to "
+                     "the steepest % at bridge angles. Angles are measured from vertical (0 = straight wall), like the other overhang settings.");
+    def->enum_keys_map = &ConfigOptionEnum<UnifyInnerWallSlowdown>::get_enum_values();
+    def->enum_values.push_back("off");
+    def->enum_values.push_back("manual");
+    def->enum_values.push_back("auto");
+    def->enum_labels.push_back(L("Off"));
+    def->enum_labels.push_back(L("Manual"));
+    def->enum_labels.push_back(L("Auto"));
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionEnum<UnifyInnerWallSlowdown>(UnifyInnerWallSlowdown::Off));
+
+    def = this->add("unify_inner_wall_slowdown_angle", coFloat);
+    def->label = L("Start at overhang angle");
+    def->category = L("Speed");
+    def->tooltip = L("The inner wall slows down where the outer wall overhangs this much or more (degrees from vertical). Min 30, max 85.");
+    def->sidetext = L("°");
+    def->min = 30;
+    def->max = 85;
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionFloat(50));
+
+    def = this->add("unify_inner_wall_slowdown_pct", coPercent);
+    def->label = L("Inner wall speed");
+    def->category = L("Speed");
+    def->tooltip = L("Manual mode: speed of the slowed inner wall, as a % of its normal inner wall speed. Min 5, max 100.");
+    def->sidetext = L("%");
+    def->min = 5;
+    def->max = 100;
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionPercent(60));
+
+    def = this->add("unify_inner_wall_slowdown_auto_min", coPercent);
+    def->label = L("Auto: steepest speed");
+    def->category = L("Speed");
+    def->tooltip = L("Auto mode, optional: slowest inner wall speed at the steepest overhangs, as a % of the normal inner wall speed. 0 = automatic (40%).");
+    def->sidetext = L("%");
+    def->min = 0;
+    def->max = 100;
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionPercent(0));
+
+    def = this->add("unify_ohs10_r1", coFloat);
+    def->label = "0-10\u00B0";
+    def->full_label = L("Overhang speed") + std::string(" 0-10\u00B0");
+    def->category = L("Speed");
+    def->tooltip = L("Speed for overhangs in this angle range. 0 = use the normal wall speed. Steeper rows are never printed faster than shallower ones.");
+    def->sidetext = L("mm/s");
+    def->min = 0;
+    def->max = 1000;
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionFloat(0));
+
+    def = this->add("unify_ohs10_r2", coFloat);
+    def->label = "10-20\u00B0";
+    def->full_label = L("Overhang speed") + std::string(" 10-20\u00B0");
+    def->category = L("Speed");
+    def->tooltip = L("Speed for overhangs in this angle range. 0 = use the normal wall speed. Steeper rows are never printed faster than shallower ones.");
+    def->sidetext = L("mm/s");
+    def->min = 0;
+    def->max = 1000;
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionFloat(0));
+
+    def = this->add("unify_ohs10_r3", coFloat);
+    def->label = "20-30\u00B0";
+    def->full_label = L("Overhang speed") + std::string(" 20-30\u00B0");
+    def->category = L("Speed");
+    def->tooltip = L("Speed for overhangs in this angle range. 0 = use the normal wall speed. Steeper rows are never printed faster than shallower ones.");
+    def->sidetext = L("mm/s");
+    def->min = 0;
+    def->max = 1000;
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionFloat(0));
+
+    def = this->add("unify_ohs10_r4", coFloat);
+    def->label = "30-40\u00B0";
+    def->full_label = L("Overhang speed") + std::string(" 30-40\u00B0");
+    def->category = L("Speed");
+    def->tooltip = L("Speed for overhangs in this angle range. 0 = use the normal wall speed. Steeper rows are never printed faster than shallower ones.");
+    def->sidetext = L("mm/s");
+    def->min = 0;
+    def->max = 1000;
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionFloat(45));
+
+    def = this->add("unify_ohs10_r5", coFloat);
+    def->label = "40-50\u00B0";
+    def->full_label = L("Overhang speed") + std::string(" 40-50\u00B0");
+    def->category = L("Speed");
+    def->tooltip = L("Speed for overhangs in this angle range. 0 = use the normal wall speed. Steeper rows are never printed faster than shallower ones.");
+    def->sidetext = L("mm/s");
+    def->min = 0;
+    def->max = 1000;
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionFloat(30));
+
+    def = this->add("unify_ohs10_r6", coFloat);
+    def->label = "50-60\u00B0";
+    def->full_label = L("Overhang speed") + std::string(" 50-60\u00B0");
+    def->category = L("Speed");
+    def->tooltip = L("Speed for overhangs in this angle range. 0 = use the normal wall speed. Steeper rows are never printed faster than shallower ones.");
+    def->sidetext = L("mm/s");
+    def->min = 0;
+    def->max = 1000;
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionFloat(15));
+
+    def = this->add("unify_ohs10_r7", coFloat);
+    def->label = "60-70\u00B0";
+    def->full_label = L("Overhang speed") + std::string(" 60-70\u00B0");
+    def->category = L("Speed");
+    def->tooltip = L("Speed for overhangs in this angle range. 0 = use the normal wall speed. Steeper rows are never printed faster than shallower ones.");
+    def->sidetext = L("mm/s");
+    def->min = 0;
+    def->max = 1000;
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionFloat(10));
+
+    def = this->add("unify_ohs10_r8", coFloat);
+    def->label = "70-80\u00B0";
+    def->full_label = L("Overhang speed") + std::string(" 70-80\u00B0");
+    def->category = L("Speed");
+    def->tooltip = L("Speed for overhangs in this angle range. 0 = use the normal wall speed. Steeper rows are never printed faster than shallower ones.");
+    def->sidetext = L("mm/s");
+    def->min = 0;
+    def->max = 1000;
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionFloat(10));
+
+    def = this->add("unify_ohs10_r9", coFloat);
+    def->label = "80-90\u00B0";
+    def->full_label = L("Overhang speed") + std::string(" 80-90\u00B0");
+    def->category = L("Speed");
+    def->tooltip = L("Speed for overhangs in this angle range. 0 = use the normal wall speed. Steeper rows are never printed faster than shallower ones.");
+    def->sidetext = L("mm/s");
+    def->min = 0;
+    def->max = 1000;
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionFloat(10));
 
     def = this->add("extruder", coInt);
     def->gui_type = ConfigOptionDef::GUIType::i_enum_open;
@@ -7008,6 +7259,69 @@ void PrintConfigDef::init_fff_params()
     def->mode = comAdvanced;
     def->set_default_value(new ConfigOptionString(""));
 
+    // Unify Slicer: overhang speed auto-fill inputs (filament, issue #2)
+    def = this->add("unify_overhang_auto_start_angle", coFloats);
+    def->label = L("Overhang auto-fill: slow down from");
+    def->tooltip = L("Overhangs shallower than this angle (from vertical) print at normal wall speed. Min 10, max 60.");
+    def->sidetext = L("°");
+    def->min = 10;
+    def->max = 60;
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionFloats{ 30. });
+
+    def = this->add("unify_overhang_auto_max_speed", coFloats);
+    def->label = L("Overhang auto-fill: first slowed speed");
+    def->tooltip = L("Speed of the first slowed-down overhang row. Never faster than the outer wall speed. Min 10, max 500.");
+    def->sidetext = L("mm/s");
+    def->min = 10;
+    def->max = 500;
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionFloats{ 60. });
+
+    def = this->add("unify_overhang_auto_min_speed", coFloats);
+    def->label = L("Overhang auto-fill: steepest speed");
+    def->tooltip = L("Speed of the steepest overhang rows. Min 5, max 30.");
+    def->sidetext = L("mm/s");
+    def->min = 5;
+    def->max = 30;
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionFloats{ 10. });
+
+    // Unify Slicer: Snapmaker U1 resonance fast check (issue #1)
+    def = this->add("unify_resonance_check", coBool);
+    def->label = L("Resonance fast check before each print");
+    def->tooltip = L("Snapmaker U1: before each print, sweeps X and Y with the toolhead accelerometer (T0) and applies the best input shaper for that print only. Nothing is saved; the printer goes back to its calibrated values after a restart. Adds about 40-80 seconds to the start of the print.");
+    def->mode = comSimple;
+    def->set_default_value(new ConfigOptionBool(false));
+
+    // Unify Slicer: resonance check results (issue #1, phase 2)
+    def = this->add("unify_printer_host", coString);
+    def->label = L("Printer address (for check results)");
+    def->tooltip = L("IP address or hostname of the printer - the same one you use for Mainsail or Fluidd, e.g. 192.168.1.50. Unify reads the printer console to show the resonance check results. Leave empty to turn result monitoring off.");
+    def->mode = comSimple;
+    def->set_default_value(new ConfigOptionString(""));
+
+    def = this->add("unify_resonance_show_ok", coBool);
+    def->label = L("Show resonance check result on every print");
+    def->tooltip = L("Shows a short notice with the input shaping chosen for the print, closing by itself after 20 s.");
+    def->mode = comSimple;
+    def->set_default_value(new ConfigOptionBool(true));
+
+    def = this->add("unify_resonance_warn", coBool);
+    def->label = L("Warn if resonance looks abnormal");
+    def->tooltip = L("Shows a warning with Pause, Cancel print and Continue when the result looks wrong. Continues by itself after 25 s. Only works while Unify Slicer is open and can reach the printer.");
+    def->mode = comSimple;
+    def->set_default_value(new ConfigOptionBool(true));
+
+    def = this->add("unify_resonance_check_time", coInt);
+    def->label = L("Fast check sweep time per axis");
+    def->tooltip = L("Seconds spent sweeping each axis. Min 20 s, max 40 s. Longer is more accurate. 40 s matches Klipper's standard calibration speed.");
+    def->sidetext = L("s");
+    def->min = 20;
+    def->max = 40;
+    def->mode = comSimple;
+    def->set_default_value(new ConfigOptionInt(40));
+
     def = this->add("machine_start_gcode", coString);
     def->label = L("Start G-code");
     def->tooltip = L("G-code added when starting a print.");
@@ -8645,12 +8959,16 @@ void PrintConfigDef::init_fff_params()
     def = this->add("wall_generator", coEnum);
     def->label = L("Wall generator");
     def->category = L("Quality");
-    def->tooltip = L("The classic wall generator produces walls with constant extrusion width and for very thin areas, gap-fill is used. The Arachne engine produces walls with variable extrusion width.");
+    def->tooltip = L("The classic wall generator produces walls with constant extrusion width and for very thin areas, gap-fill is used. The Arachne engine produces walls with variable extrusion width. "
+        "Adaptive (Unify) uses Arachne for thin features but keeps Classic's exact outer wall wherever it is at full width, "
+        "never prints hair-thin lines, and starts thin single-line features at the joint instead of the tip.");
     def->enum_keys_map = &ConfigOptionEnum<PerimeterGeneratorType>::get_enum_values();
     def->enum_values.push_back("classic");
     def->enum_values.push_back("arachne");
     def->enum_labels.push_back(L("Classic"));
     def->enum_labels.push_back(L("Arachne"));
+    def->enum_values.push_back("adaptive"); // Unify Slicer (issue #19)
+    def->enum_labels.push_back(L("Adaptive"));
     def->mode = comAdvanced;
     def->set_default_value(new ConfigOptionEnum<PerimeterGeneratorType>(PerimeterGeneratorType::Arachne));
 
@@ -9761,6 +10079,12 @@ void PrintConfigDef::init_sla_params()
 
 void PrintConfigDef::handle_legacy(t_config_option_key &opt_key, std::string &value)
 {
+    // Unify Slicer: the alternating wall direction test feature was dropped - load old presets as counter-clockwise
+    if (opt_key == "wall_direction" && (value == "alternate" || value == "alternate_n"))
+        value = "ccw";
+    // Unify Slicer: 5 degree overhang steps were removed - old presets load as 10 degree steps
+    if (opt_key == "unify_overhang_angle_mode" && value == "step5")
+        value = "step10";
     //BBS: handle legacy options
     if (opt_key == "curr_bed_type" && value == "SuperTack Plate") {
         value = "Supertack Plate";

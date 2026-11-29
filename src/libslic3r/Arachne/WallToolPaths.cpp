@@ -73,6 +73,7 @@ WallToolPathsParams make_paths_params(const int layer_id, const PrintObjectConfi
 
         input_params.wall_transition_angle   = print_object_config.wall_transition_angle.value;
         input_params.wall_distribution_count = print_object_config.wall_distribution_count.value;
+        input_params.unify_adaptive = print_object_config.wall_generator.value == PerimeterGeneratorType::Adaptive; // Unify (issue #19)
 
         input_params.is_top_or_bottom_layer = false; // Set to default value
 
@@ -81,6 +82,12 @@ WallToolPathsParams make_paths_params(const int layer_id, const PrintObjectConfi
 
         if (const auto& wall_maximum_deviation_opt = print_object_config.wall_maximum_deviation)
             input_params.wall_maximum_deviation = scaled<coord_t>(wall_maximum_deviation_opt.value);
+
+        // Unify Slicer: Adaptive keeps more of the outline's detail (0.1 mm / 0.005 mm) (issue #19)
+        if (input_params.unify_adaptive) {
+            input_params.wall_maximum_resolution = std::min<coord_t>(input_params.wall_maximum_resolution, scaled<coord_t>(0.1));
+            input_params.wall_maximum_deviation  = std::min<coord_t>(input_params.wall_maximum_deviation, scaled<coord_t>(0.005));
+        }
     }
 
     return input_params;
@@ -547,7 +554,9 @@ const std::vector<VariableWidthLines> &WallToolPaths::generate()
             wall_add_middle_threshold,
             max_bead_count,
             wall_0_inset,
-            wall_distribution_count
+            wall_distribution_count,
+            0.5,
+            m_params.unify_adaptive // Unify Slicer: Balanced bead rule (issue #19)
         );
     const coord_t transition_filter_dist   = scaled<coord_t>(100.f);
     const coord_t allowed_filter_deviation = wall_transition_filter_deviation;

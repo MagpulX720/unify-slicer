@@ -17,6 +17,7 @@
 #include "Surface.hpp"
 #include "BoundingBox.hpp"
 #include "SVG.hpp"
+#include "UnifyBridge.hpp"
 #include "Algorithm/RegionExpansion.hpp"
 #include "libslic3r.h"
 #include "Utils.hpp"
@@ -167,7 +168,7 @@ void LayerRegion::make_perimeters(const SurfaceCollection &slices, const LayerRe
         g.lower_slices = &lower_slices;
     }
 
-    if (this->layer()->object()->config().wall_generator.value == PerimeterGeneratorType::Arachne && !spiral_mode)
+    if (this->layer()->object()->config().wall_generator.value != PerimeterGeneratorType::Classic && !spiral_mode) // Unify: Arachne or Adaptive
         g.process_arachne();
     else
         g.process_classic();
@@ -863,6 +864,12 @@ void LayerRegion::process_external_surfaces(const Layer *lower_layer, const Poly
                 } else {
                     auto [bridging_dir, unsupported_dist] = detect_bridging_direction(to_polygons(initial), to_polygons(lower_layer->lslices));
                     bridges[idx_last].bridge_angle = PI + std::atan2(bridging_dir.y(), bridging_dir.x());
+                    // Unify Slicer: smarter auto direction per bridge area (issue #3)
+                    if (lower_layer != nullptr && this->region().config().unify_bridge_smart_direction.value) {
+                        unify_bridge::Finder finder(initial, lower_layer->lslices, this->bridging_flow(frInfill, object_config.thick_bridges).scaled_spacing());
+                        if (const unify_bridge::Eval ev = finder.best(bridges[idx_last].bridge_angle); ev.valid)
+                            bridges[idx_last].bridge_angle = ev.angle;
+                    }
                     if (custom_angle_deg > 0.0 && relative_angle)
                         bridges[idx_last].bridge_angle += custom_angle_rad;
                 }

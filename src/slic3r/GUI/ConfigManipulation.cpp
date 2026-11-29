@@ -723,7 +723,7 @@ void ConfigManipulation::update_print_fff_config(DynamicPrintConfig* config, con
         is_msg_dlg_already_exist = false;
     }
     
-    bool have_arachne = config->opt_enum<PerimeterGeneratorType>("wall_generator") == PerimeterGeneratorType::Arachne;
+    bool have_arachne = config->opt_enum<PerimeterGeneratorType>("wall_generator") != PerimeterGeneratorType::Classic; // Unify: Arachne or Adaptive
     if (config->opt_enum<FuzzySkinMode>("fuzzy_skin_mode") != FuzzySkinMode::Displacement && !have_arachne) {
         wxString msg_text = _(L("Both [Extrusion] and [Combined] modes of Fuzzy Skin require the Arachne Wall Generator to be enabled."));
         msg_text += "\n\n" + _(L("Change these settings automatically?\n"
@@ -938,6 +938,18 @@ void ConfigManipulation::toggle_print_fff_options(DynamicPrintConfig *config, in
     auto is_centered_fill = [](InfillPattern p) { return p == ipConcentric || p == ipSpiralInset || p == ipArchimedeanChords || p == ipOctagramSpiral; };
     toggle_line("top_surface_fill_order", has_top_shell && is_centered_fill(config->opt_enum<InfillPattern>("top_surface_pattern")), -1, _L("Use a top shell with nonzero surface density and the Concentric, Spiral Inset, Archimedean Chords or Octagram Spiral surface pattern."));
     toggle_line("bottom_surface_fill_order", has_bottom_shell && is_centered_fill(config->opt_enum<InfillPattern>("bottom_surface_pattern")), -1, _L("Use bottom shell layers and the Concentric, Spiral Inset, Archimedean Chords or Octagram Spiral surface pattern."));
+
+    // Unify Slicer: Overhang layer height (issue #7)
+    toggle_line("unify_overhang_layers_manual_min", config->opt_bool("unify_overhang_layers"));
+    toggle_line("unify_overhang_layers_min", config->opt_bool("unify_overhang_layers") && config->opt_bool("unify_overhang_layers_manual_min"));
+    toggle_line("unify_overhang_layers_manual_steps", config->opt_bool("unify_overhang_layers"));
+    toggle_line("unify_overhang_layers_steps", config->opt_bool("unify_overhang_layers") && config->opt_bool("unify_overhang_layers_manual_steps"));
+    {   // Unify Slicer: inner wall overhang slowdown
+        const UnifyInnerWallSlowdown iw = config->opt_enum<UnifyInnerWallSlowdown>("unify_inner_wall_slowdown");
+        toggle_line("unify_inner_wall_slowdown_angle", iw != UnifyInnerWallSlowdown::Off);
+        toggle_line("unify_inner_wall_slowdown_pct", iw == UnifyInnerWallSlowdown::Manual);
+        toggle_line("unify_inner_wall_slowdown_auto_min", iw == UnifyInnerWallSlowdown::Auto);
+    }
 
     const wxString infill_or_shell_reason = _L("Use nonzero sparse infill density or top or bottom shell layers to edit this setting.");
     for (auto el : { "infill_direction", "sparse_infill_line_width", "gap_fill_target","filter_out_gap_fill","infill_wall_overlap",
@@ -1265,11 +1277,11 @@ void ConfigManipulation::toggle_print_fff_options(DynamicPrintConfig *config, in
     toggle_line("fuzzy_skin_ripple_offset", is_ripple && has_fuzzy_skin, -1, ripple_noise_reason);
     toggle_line("fuzzy_skin_layers_between_ripple_offset", is_ripple && has_fuzzy_skin, -1, ripple_noise_reason);
 
-    bool have_arachne = config->opt_enum<PerimeterGeneratorType>("wall_generator") == PerimeterGeneratorType::Arachne;
+    bool have_arachne = config->opt_enum<PerimeterGeneratorType>("wall_generator") != PerimeterGeneratorType::Classic; // Unify: Arachne or Adaptive
     for (auto el : {"wall_transition_length", "wall_transition_filter_deviation", "wall_transition_angle", "min_feature_size", "min_length_factor",
         "min_bead_width", "wall_distribution_count", "initial_layer_min_bead_width", "wall_maximum_resolution", "wall_maximum_deviation"})
-        toggle_line(el, have_arachne, -1, _L("Select the Arachne wall generator to use this setting."));
-    toggle_field("detect_thin_wall", !have_arachne, -1, _L("Thin wall detection is unavailable with the Arachne wall generator."));
+        toggle_line(el, have_arachne, -1, _L("Select the Arachne or Adaptive wall generator to use this setting."));
+    toggle_field("detect_thin_wall", !have_arachne, -1, _L("Thin wall detection is unavailable with the Arachne and Adaptive wall generators."));
 
     // Orca
     auto is_role_based_wipe_speed = config->opt_bool("role_based_wipe_speed");

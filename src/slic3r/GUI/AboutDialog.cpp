@@ -1,4 +1,5 @@
 #include "AboutDialog.hpp"
+#include "UnifyBuildInfo.hpp"
 #include "I18N.hpp"
 
 #include "libslic3r/Utils.hpp"
@@ -260,13 +261,12 @@ AboutDialog::AboutDialog()
     {
 
         auto _build_string_font = Label::Body_12;
-        // _build_string_font.SetStyle(wxFONTSTYLE_ITALIC);
 
         vesizer->Add(0, 0, 1, wxEXPAND, FromDIP(5));
-        auto          version_string = std::string(SoftFever_VERSION); // _L("Orca Slicer ") + " " + std::string(SoftFever_VERSION);
+        wxString version_string = wxString("Unify Slicer  ") + wxString(UNIFY_BUILD_STAMP); // Unify Slicer: build stamp
         wxStaticText* version = new wxStaticText(this, wxID_ANY, version_string.c_str(), wxDefaultPosition, wxDefaultSize);
-        // TRN %s is the commit the application was built from
-        wxStaticText* credits_string = new wxStaticText(this, wxID_ANY, wxString::Format(_L("Build %s"), build_commit_label), wxDefaultPosition, wxDefaultSize);
+        // Unify Slicer: credit the OrcaSlicer base
+        wxStaticText* credits_string = new wxStaticText(this, wxID_ANY, wxString::Format("Based on OrcaSlicer %s", SoftFever_VERSION), wxDefaultPosition, wxDefaultSize);
         credits_string->SetFont(_build_string_font);
         wxFont version_font = GetFont();
         version_font = version_font.Scaled(1.85f); // SetPointSize(20) not works on macOS because it uses a 72 PPI reference

@@ -307,6 +307,21 @@ enum class AdaptiveInfillGradient {
     Exponential,
 };
 
+// Unify Slicer: overhang speed by angle (issue #2)
+enum class UnifyOverhangMode
+{
+    Off,
+    Step10,
+};
+
+// Unify Slicer: inner wall overhang slowdown
+enum class UnifyInnerWallSlowdown
+{
+    Off,
+    Manual,
+    Auto,
+};
+
 //BBS
 enum class PrintSequence {
     ByLayer,
@@ -485,7 +500,9 @@ enum class PerimeterGeneratorType
     Classic,
     // Perimeter generator with variable extrusion width based on the paper
     // "A framework for adaptive width control of dense contour-parallel toolpaths in fused deposition modeling" ported from Cura.
-    Arachne
+    Arachne,
+    // Unify Slicer: Arachne walls with Classic's exact outer surface (issue #19)
+    Adaptive
 };
 
 enum class ToolChangeOrderingType
@@ -1302,6 +1319,12 @@ PRINT_CONFIG_CLASS_DEFINE(
     // Force the generation of solid shells between adjacent materials/volumes.
     ((ConfigOptionBool,                interface_shells))
     ((ConfigOptionFloat,               layer_height))
+    // Unify Slicer: thinner layers at overhangs (issue #7)
+    ((ConfigOptionBool,                unify_overhang_layers))
+    ((ConfigOptionBool,                unify_overhang_layers_manual_min))
+    ((ConfigOptionFloat,               unify_overhang_layers_min))
+    ((ConfigOptionBool,                unify_overhang_layers_manual_steps))
+    ((ConfigOptionInt,                 unify_overhang_layers_steps))
     ((ConfigOptionFloat,               mmu_segmented_region_max_width))
     ((ConfigOptionFloat,               mmu_segmented_region_interlocking_depth))
     ((ConfigOptionFloat,               raft_contact_distance))
@@ -1458,6 +1481,8 @@ PRINT_CONFIG_CLASS_DEFINE(
     ((ConfigOptionFloat,                bottom_shell_thickness))
     ((ConfigOptionInt,                  bottom_color_penetration_layers))
     ((ConfigOptionFloat,                bridge_angle))
+    // Unify Slicer: smarter automatic bridge direction (issue #3)
+    ((ConfigOptionBool,                 unify_bridge_smart_direction))
     ((ConfigOptionFloat,                internal_bridge_angle)) // ORCA: Internal bridge angle override
     ((ConfigOptionBool,                 relative_bridge_angle)) // ORCA: Relative bridge angle flag
     ((ConfigOptionFloat,                bridge_flow))
@@ -1619,6 +1644,24 @@ PRINT_CONFIG_CLASS_DEFINE(
     ((ConfigOptionBool,                is_infill_first))
     ((ConfigOptionBool,                small_area_infill_flow_compensation))
     ((ConfigOptionEnum<WallDirection>,  wall_direction))
+    // Unify Slicer: wall direction options (issue #4)
+    // Unify Slicer: overhang speed by angle (issue #2)
+    ((ConfigOptionEnum<UnifyOverhangMode>, unify_overhang_angle_mode))
+    ((ConfigOptionBool,                unify_overhang_autofill))
+    // Unify Slicer: inner wall overhang slowdown
+    ((ConfigOptionEnum<UnifyInnerWallSlowdown>, unify_inner_wall_slowdown))
+    ((ConfigOptionFloat,               unify_inner_wall_slowdown_angle))
+    ((ConfigOptionPercent,             unify_inner_wall_slowdown_pct))
+    ((ConfigOptionPercent,             unify_inner_wall_slowdown_auto_min))
+    ((ConfigOptionFloat,               unify_ohs10_r1))
+    ((ConfigOptionFloat,               unify_ohs10_r2))
+    ((ConfigOptionFloat,               unify_ohs10_r3))
+    ((ConfigOptionFloat,               unify_ohs10_r4))
+    ((ConfigOptionFloat,               unify_ohs10_r5))
+    ((ConfigOptionFloat,               unify_ohs10_r6))
+    ((ConfigOptionFloat,               unify_ohs10_r7))
+    ((ConfigOptionFloat,               unify_ohs10_r8))
+    ((ConfigOptionFloat,               unify_ohs10_r9))
 
     // Orca: other flow ratios (available for overriding, if set_other_flow_ratios is enabled)
     ((ConfigOptionFloat,                first_layer_flow_ratio))
@@ -1818,6 +1861,12 @@ PRINT_CONFIG_CLASS_DEFINE(
     ((ConfigOptionFloats,              retraction_speed))
     ((ConfigOptionString,              file_start_gcode))
     ((ConfigOptionString,              machine_start_gcode))
+    // Unify Slicer: Snapmaker U1 resonance fast check (issue #1)
+    ((ConfigOptionBool,                unify_resonance_check))
+    ((ConfigOptionInt,                 unify_resonance_check_time))
+    ((ConfigOptionString,              unify_printer_host))
+    ((ConfigOptionBool,                unify_resonance_show_ok))
+    ((ConfigOptionBool,                unify_resonance_warn))
     ((ConfigOptionStrings,             filament_start_gcode))
     ((ConfigOptionBool,                single_extruder_multi_material))
     ((ConfigOptionBool,                manual_filament_change))
@@ -2020,6 +2069,10 @@ PRINT_CONFIG_CLASS_DERIVED_DEFINE(
     ((ConfigOptionInts,               textured_plate_temp_initial_layer))
     ((ConfigOptionBools,              enable_overhang_bridge_fan))
     ((ConfigOptionInts,               overhang_fan_speed))
+    // Unify Slicer: overhang speed auto-fill inputs (filament, issue #2)
+    ((ConfigOptionFloats,             unify_overhang_auto_start_angle))
+    ((ConfigOptionFloats,             unify_overhang_auto_max_speed))
+    ((ConfigOptionFloats,             unify_overhang_auto_min_speed))
     ((ConfigOptionEnumsGeneric,       overhang_fan_threshold))
     ((ConfigOptionEnum<PrintSequence>,print_sequence))
     ((ConfigOptionEnum<PrintOrder>,   print_order))

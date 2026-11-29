@@ -28,6 +28,8 @@
 #include "ConnectedBodies.hpp"
 #include "PrintConfig.hpp"
 #include "enum_bitmask.hpp"
+#include "UnifyOverhang.hpp"
+#include "UnifyInnerWall.hpp"
 #include "libslic3r.h"
 #include "I18N.hpp"
 #include "IMEXHelpers.hpp"
@@ -9803,6 +9805,21 @@ std::string GCode::_extrude_piece(const ExtrusionPath &path, const std::string &
                         return (previous.overlap <= fan_overlap_threshold) != (current.overlap <= fan_overlap_threshold);
                     }) != new_points.end();
             }
+    }
+
+    // Unify Slicer: inner wall overhang slowdown - the inner wall next to an overhanging outer wall prints at a
+    // % of its normal inner wall speed (works with or without Orca's overhang speed)
+    if (m_config.unify_inner_wall_slowdown.value != UnifyInnerWallSlowdown::Off && path.role() == erPerimeter &&
+        !path_on_first_layer && m_layer != nullptr && m_layer->lower_layer != nullptr) {
+        static thread_local unify_inner_wall::LayerCache unify_iw_cache;
+        double inner_ref = NOZZLE_CONFIG(inner_wall_speed); // the inner wall's normal speed
+        if (inner_ref <= 0.)
+            inner_ref = speed;
+        if (unify_inner_wall::apply(new_points, path, *m_layer, speed, inner_ref,
+                                    m_config.unify_inner_wall_slowdown.value == UnifyInnerWallSlowdown::Manual,
+                                    m_config.unify_inner_wall_slowdown_angle.value, m_config.unify_inner_wall_slowdown_pct.value,
+                                    m_config.unify_inner_wall_slowdown_auto_min.value, unify_iw_cache))
+            requires_segmented_extrusion = true;
     }
 
     double F = speed * 60;  // convert mm/sec to mm/min

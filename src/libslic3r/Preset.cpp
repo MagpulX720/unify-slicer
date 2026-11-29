@@ -1181,6 +1181,8 @@ bool Preset::has_cali_lines(PresetBundle* preset_bundle)
 }
 
 static std::vector<std::string> s_Preset_print_options{
+    // Unify Slicer
+    "unify_overhang_layers", "unify_overhang_layers_manual_min", "unify_overhang_layers_min", "unify_overhang_layers_manual_steps", "unify_overhang_layers_steps", "unify_overhang_angle_mode", "unify_overhang_autofill", "unify_ohs10_r1", "unify_ohs10_r2", "unify_ohs10_r3", "unify_ohs10_r4", "unify_ohs10_r5", "unify_ohs10_r6", "unify_ohs10_r7", "unify_ohs10_r8", "unify_ohs10_r9", "unify_inner_wall_slowdown", "unify_inner_wall_slowdown_angle", "unify_inner_wall_slowdown_pct", "unify_inner_wall_slowdown_auto_min",
     "layer_height",
     "initial_layer_print_height",
     "wall_loops",
@@ -1284,6 +1286,8 @@ static std::vector<std::string> s_Preset_print_options{
     "print_extruder_variant",
     "independent_support_layer_height",
     "support_angle",
+    // Unify Slicer
+    "unify_bridge_smart_direction",
     "support_interface_top_layers",
     "support_interface_bottom_layers",
     "support_interface_pattern",
@@ -1522,6 +1526,8 @@ static std::vector<std::string> s_Preset_print_options{
 };
 
 static std::vector<std::string> s_Preset_filament_options {/*"filament_colour", */ "default_filament_colour", "required_nozzle_HRC", "filament_diameter", "pellet_flow_coefficient", "volumetric_speed_coefficients", "filament_type",
+    // Unify Slicer
+    "unify_overhang_auto_start_angle", "unify_overhang_auto_max_speed", "unify_overhang_auto_min_speed",
                                                           "filament_soluble", "filament_is_support", "filament_printable", "filament_extruder_compatibility",
     "filament_max_volumetric_speed", "filament_adaptive_volumetric_speed",
     "filament_flow_ratio", "filament_density", "filament_adhesiveness_category", "filament_cost", "filament_minimal_purge_on_wipe_tower",
@@ -1604,6 +1610,8 @@ static std::vector<std::string> s_Preset_machine_limits_options {
 static std::vector<std::string> s_Preset_printer_options {
     "printer_technology",
     "printable_area", "extruder_printable_area", "support_parallel_printheads", "parallel_printheads_count", "parallel_printheads_bed_exclude_areas", "bed_exclude_area","bed_custom_texture", "bed_custom_model", "build_plate_tilt_x", "build_plate_tilt_y", "belt_printer", "belt_printer_infinite_y",
+    // Unify Slicer
+    "unify_resonance_check", "unify_resonance_check_time", "unify_printer_host", "unify_resonance_show_ok", "unify_resonance_warn",
     "belt_slice_rotation", "belt_slice_rotation_angle",
     "gcode_remap_x", "gcode_remap_y", "gcode_remap_z",
     "belt_frame_tilt_decouple", "belt_frame_tilt_angle",
