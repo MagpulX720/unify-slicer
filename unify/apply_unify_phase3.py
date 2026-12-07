@@ -88,3 +88,8 @@ if _aw.exists():
 _uic = ROOT / "unify" / "apply_unify_ui_check.py"
 if _uic.exists():
     exec(compile(_uic.read_text(encoding="utf-8"), str(_uic), "exec"))
+
+# --- Dec 2026: U1 tool-change squirt fix + features ported from OrcaSlicer 2.5.3 (after the box check) ---
+_op = ROOT / "unify" / "apply_unify_orca_ports.py"
+if _op.exists():
+    exec(compile(_op.read_text(encoding="utf-8"), str(_op), "exec"))
