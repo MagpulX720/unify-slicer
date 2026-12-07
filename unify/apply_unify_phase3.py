@@ -84,6 +84,11 @@ _aw = ROOT / "unify" / "apply_unify_adaptive_walls.py"
 if _aw.exists():
     exec(compile(_aw.read_text(encoding="utf-8"), str(_aw), "exec"))
 
+# --- Dec 2026: inner wall slowdown levels 2 and 3 (more inner walls on steeper overhangs) ---
+_iwl = ROOT / "unify" / "apply_unify_iw_levels.py"
+if _iwl.exists():
+    exec(compile(_iwl.read_text(encoding="utf-8"), str(_iwl), "exec"))
+
 # --- settings box check: short unit texts inside boxes (runs last) ---
 _uic = ROOT / "unify" / "apply_unify_ui_check.py"
 if _uic.exists():
