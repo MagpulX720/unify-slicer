@@ -98,3 +98,8 @@ if _uic.exists():
 _op = ROOT / "unify" / "apply_unify_orca_ports.py"
 if _op.exists():
     exec(compile(_op.read_text(encoding="utf-8"), str(_op), "exec"))
+
+# --- Dec 7 2026: Smart Bridging (#22) - bridge improvements + wave overhangs (one patch; runs last) ---
+_sb = ROOT / "unify" / "apply_unify_smart_bridging.py"
+if _sb.exists():
+    exec(compile(_sb.read_text(encoding="utf-8"), str(_sb), "exec"))
