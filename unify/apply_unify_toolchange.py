@@ -20,3 +20,8 @@ edit("src/libslic3r/GCode.cpp",
      "    if (gcodegen.config().enable_prime_tower) {\n"
      "        float extra_unretract = 0.f;\n",
      "Unify Slicer: U1 tool change round 2 (like OrcaSlicer)")
+
+# --- Dec 7 2026: Overhang layer height + prime tower (append_tcr2 crash, huge tower on thin layers) ---
+_olh = ROOT / "unify" / "apply_unify_olh_tower.py"
+if _olh.exists():
+    exec(compile(_olh.read_text(encoding="utf-8"), str(_olh), "exec"))
