@@ -25,3 +25,8 @@ edit("src/libslic3r/GCode.cpp",
 _olh = ROOT / "unify" / "apply_unify_olh_tower.py"
 if _olh.exists():
     exec(compile(_olh.read_text(encoding="utf-8"), str(_olh), "exec"))
+
+# --- Dec 8 2026: wall direction removed, Overhang layer height re-slice on plate changes + skip notice ---
+_d8 = ROOT / "unify" / "apply_unify_dec8.py"
+if _d8.exists():
+    exec(compile(_d8.read_text(encoding="utf-8"), str(_d8), "exec"))
