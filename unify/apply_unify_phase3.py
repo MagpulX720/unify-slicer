@@ -103,3 +103,8 @@ if _op.exists():
 _sb = ROOT / "unify" / "apply_unify_smart_bridging.py"
 if _sb.exists():
     exec(compile(_sb.read_text(encoding="utf-8"), str(_sb), "exec"))
+
+# --- Dec 7 2026: U1 tool change round 2 - travel to the prime tower before the unretract (like OrcaSlicer) ---
+_tc = ROOT / "unify" / "apply_unify_toolchange.py"
+if _tc.exists():
+    exec(compile(_tc.read_text(encoding="utf-8"), str(_tc), "exec"))
