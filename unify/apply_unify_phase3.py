@@ -108,3 +108,8 @@ if _sb.exists():
 _tc = ROOT / "unify" / "apply_unify_toolchange.py"
 if _tc.exists():
     exec(compile(_tc.read_text(encoding="utf-8"), str(_tc), "exec"))
+
+# --- Dec 8 2026: Wave overhangs with OrcaSlicer's setting names and groups + tree support handling (runs last) ---
+_wo = ROOT / "unify" / "apply_unify_wave_orca.py"
+if _wo.exists():
+    exec(compile(_wo.read_text(encoding="utf-8"), str(_wo), "exec"))
