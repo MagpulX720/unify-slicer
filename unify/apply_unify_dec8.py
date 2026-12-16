@@ -112,3 +112,8 @@ edit("src/libslic3r/PrintObject.cpp",
      "            L(\"Overhang layer height is off for this plate: with the prime tower on, every object must use the same layers. \"\n"
      "              \"Put the object on its own plate to use it.\"));\n",
      "Overhang layer height is off for this plate")
+
+# --- Dec 16 2026: filament sync falls back to Generic PLA ---
+_d16 = ROOT / "unify" / "apply_unify_dec16.py"
+if _d16.exists():
+    exec(compile(_d16.read_text(encoding="utf-8"), str(_d16), "exec"))
